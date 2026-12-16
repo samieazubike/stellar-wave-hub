@@ -51,8 +51,11 @@ export default function VerifyOwnership({ projectId, account, token, verified, d
         method: "POST", headers,
         body: JSON.stringify({ publicKey: account, signedXdr: signed.signedTxXdr }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Ownership verification failed.");
+      if (!result.project?.owner_verified_at || !result.project?.owner_verified_address) {
+        throw new Error("Ownership verification did not complete. Please try again.");
+      }
       onVerified({
         owner_verified_at: result.project.owner_verified_at,
         owner_verified_address: result.project.owner_verified_address,
@@ -75,7 +78,15 @@ export default function VerifyOwnership({ projectId, account, token, verified, d
         className="btn-nova !py-2 !px-4 disabled:opacity-50">
         {busy ? "Verifying..." : verified ? "Ownership verified" : "Verify ownership"}
       </button>
-      {error && <p role="alert" className="text-sm text-supernova">{error}</p>}
+      {error && (
+        <div role="alert" className="space-y-1">
+          <p className="text-sm text-supernova">{error}</p>
+          <button type="button" onClick={verify} disabled={busy || disabled || !account || verified}
+            className="text-xs text-ash underline disabled:opacity-50">
+            Try again
+          </button>
+        </div>
+      )}
     </div>
   );
 }
