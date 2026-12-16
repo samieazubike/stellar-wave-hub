@@ -1,7 +1,7 @@
-import { Keypair, TransactionBuilder, Networks } from "@stellar/stellar-sdk";
 import firestore from "@/lib/firebase";
 import { usersCol, nextId } from "@/lib/db";
 import { signToken } from "@/lib/auth";
+import { verifySignedChallenge } from "@/lib/owner-verification";
 import { parseJsonBody } from "@/lib/validation/parse-body";
 import { walletAuthSchema } from "@/lib/validation/schemas/auth";
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/rate-limit";
@@ -33,23 +33,8 @@ export async function POST(request: Request) {
       return Response.json({ error: "Challenge expired. Request a new one." }, { status: 400 });
     }
 
-    // Parse the signed transaction and verify the user's signature
-    const transaction = TransactionBuilder.fromXDR(
-      signedXdr,
-      Networks.TESTNET
-    );
-
-    // Check that the transaction contains the user's signature
-    const keypair = Keypair.fromPublicKey(publicKey);
-    const txHash = transaction.hash();
-
-    const userSigned = transaction.signatures.some((sig) => {
-      try {
-        return keypair.verify(txHash, sig.signature());
-      } catch {
-        return false;
-      }
-    });
+    // Verify the signed transaction was signed by the claimed public key
+    const userSigned = verifySignedChallenge(signedXdr, publicKey);
 
     if (!userSigned) {
       return Response.json({ error: "Invalid signature — transaction not signed by wallet" }, { status: 401 });
