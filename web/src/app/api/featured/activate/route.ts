@@ -35,8 +35,119 @@ export async function POST(request: Request) {
     } catch {
       return Response.json({ error: "Invalid request body" }, { status: 400 });
     }
-    const { project_id, days, tx_hash, promoCode, promo_code } =
+    const requestBody =
       body && typeof body === "object" ? body as Record<string, unknown> : {};
+    if ("projectId" in requestBody || "txHash" in requestBody) {
+      const { projectId, txHash } = requestBody;
+      if (
+        typeof projectId !== "number" ||
+        !Number.isSafeInteger(projectId) ||
+        projectId <= 0
+      ) {
+        return Response.json({ error: "Project ID is required" }, { status: 400 });
+      }
+      if (typeof txHash !== "string" || !/^[a-f0-9]{64}$/i.test(txHash)) {
+        return Response.json(
+          { error: "A valid Stellar transaction hash is required" },
+          { status: 400 },
+        );
+      }
+
+      const supabase = getSupabase();
+      const { data: project, error: projectError } = await supabase
+        .from("projects")
+        .select('"numericId",user_id,name,featured_until,featured_expires_at')
+        .eq("numericId", projectId)
+        .maybeSingle();
+
+      if (projectError) throw projectError;
+      if (!project) {
+        return Response.json({ error: "Project not found" }, { status: 404 });
+      }
+      if (Number(project.user_id) !== auth.userId && !hasMinRole(auth.role, "admin")) {
+        return Response.json({ error: "Forbidden" }, { status: 403 });
+      }
+
+      const tier = getSpotlightTiers().find((candidate) => candidate.days === 30)!;
+      let payment: Awaited<ReturnType<typeof verifyStellarPayment>>;
+      try {
+        payment = await verifyStellarPayment(txHash, tier.priceXlm, `feat:${projectId}`);
+      } catch (paymentError) {
+        console.error("Featured payment verification error:", paymentError);
+        return Response.json({ error: "Payment could not be verified" }, { status: 422 });
+      }
+
+      const now = new Date();
+      const expiryValues = [project.featured_until, project.featured_expires_at]
+        .filter((expiry): expiry is string => typeof expiry === "string")
+        .map((expiry) => new Date(expiry).getTime());
+      if (expiryValues.some((expiry) => !Number.isFinite(expiry))) {
+        throw new Error("Project has an invalid featured expiry");
+      }
+      const expiresAt = new Date(
+        Math.max(now.getTime(), ...expiryValues) + tier.days * 86400 * 1000,
+      ).toISOString();
+
+      try {
+        await recordPayment(
+          {
+            tx_hash: payment.txHash,
+            product: "spotlight",
+            user_id: auth.userId,
+            project_id: projectId,
+            amount: payment.amountXlm,
+            duration_days: tier.days,
+            source_address: payment.sourceAddress,
+            destination_address: payment.destinationAddress,
+            network: payment.network,
+            created_at: now.toISOString(),
+          },
+          { projectName: typeof project.name === "string" ? project.name : undefined },
+        );
+      } catch (paymentError) {
+        if ((paymentError as { code?: string })?.code === "23505") {
+          return Response.json(
+            { error: "This transaction has already been redeemed" },
+            { status: 409 },
+          );
+        }
+        throw paymentError;
+      }
+
+      const { error: updateError } = await supabase
+        .from("projects")
+        .update({
+          featured: 1,
+          status: "featured",
+          featured_until: expiresAt,
+          featured_expires_at: expiresAt,
+          featured_tx_hash: payment.txHash,
+          updated_at: now.toISOString(),
+        })
+        .eq("numericId", projectId);
+
+      if (updateError) {
+        const { error: cleanupError } = await supabase
+          .from("payments")
+          .delete()
+          .eq("tx_hash", payment.txHash);
+        if (cleanupError) {
+          console.error("Failed to release unactivated featured payment:", cleanupError);
+        }
+        throw updateError;
+      }
+
+      return Response.json({
+        success: true,
+        project_id: projectId,
+        featured: 1,
+        featured_tx_hash: payment.txHash,
+        expires_at: expiresAt,
+      });
+    }
+
+    const { project_id, days, tx_hash, promoCode, promo_code } =
+      requestBody;
 
     if (
       typeof project_id !== "number" ||
