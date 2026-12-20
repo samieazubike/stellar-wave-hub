@@ -108,12 +108,48 @@ create table if not exists public.financial_snapshots (
 create index if not exists financial_snapshots_project_id_idx on public.financial_snapshots (project_id);
 create index if not exists financial_snapshots_created_at_idx on public.financial_snapshots (created_at desc);
 
+-- API keys table for rate-limit tiers
+create table if not exists public.api_keys (
+  id text primary key,
+  user_id bigint not null references public.users ("numericId") on delete restrict,
+  name text,
+  tier text not null default 'free' check (tier in ('free', 'pro')),
+  tier_expires_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists api_keys_user_id_idx on public.api_keys (user_id);
+create index if not exists api_keys_tier_idx on public.api_keys (tier);
+
+-- Payments table for recording redemptions
+create table if not exists public.payments (
+  id bigserial primary key,
+  tx_hash text not null unique,
+  product text not null check (product in ('spotlight', 'api_pro')),
+  user_id bigint not null references public.users ("numericId") on delete restrict,
+  project_id bigint references public.projects ("numericId") on delete restrict,
+  api_key_id text references public.api_keys (id) on delete restrict,
+  amount numeric(20, 7) not null check (amount > 0),
+  duration_days integer,
+  source_address text not null,
+  destination_address text not null,
+  network text not null check (network in ('mainnet', 'testnet')),
+  created_at timestamptz not null default now()
+);
+
+create index if not exists payments_product_created_at_idx
+  on public.payments (product, created_at desc);
+create index if not exists payments_user_id_idx on public.payments (user_id);
+create index if not exists payments_api_key_id_idx on public.payments (api_key_id);
+
 -- Seed counters used by nextId()
 insert into public.counters (name, value)
 values
   ('users', 0),
   ('projects', 0),
-  ('ratings', 0)
+  ('ratings', 0),
+  ('api_keys', 0)
 on conflict (name) do nothing;
 
 commit;

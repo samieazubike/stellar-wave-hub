@@ -26,6 +26,16 @@ export const financialSnapshotsCol = {
 		return col("financial_snapshots");
 	},
 };
+export const apiKeysCol = {
+	get ref() {
+		return col("api_keys");
+	},
+};
+export const paymentsCol = {
+	get ref() {
+		return col("payments");
+	},
+};
 
 // Auto-incrementing numeric ID
 export async function nextId(collection: string): Promise<number> {
