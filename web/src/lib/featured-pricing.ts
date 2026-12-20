@@ -20,7 +20,7 @@ export function getFeaturedTiers(
 
   const tiers = new Map<number, number>();
   for (const entry of value.split(",")) {
-    const match = /^\\s*(\\d+)\\s*:\\s*(\\d+(?:\\.\\d{1,7})?)\\s*$/.exec(entry);
+    const match = /^\s*(\d+)\s*:\s*(\d+(?:\.\d{1,7})?)\s*$/.exec(entry);
     if (!match) {
       throw new Error("NEXT_PUBLIC_FEATURED_TIERS must use days:price pairs");
     }
@@ -50,11 +50,11 @@ export function getFeaturedTiers(
 
 export function xlmToStroops(amount: number | string): bigint {
   const value = String(amount);
-  const match = /^(0|[1-9]\\d*)(?:\\.(\\d{1,7}))?$/.exec(value);
+  const match = /^(0|[1-9]\d*)(?:\.(\d{1,7}))?$/.exec(value);
   if (!match) throw new Error("XLM amount must have at most 7 decimal places");
   return BigInt(match[1]) * BigInt(10_000_000) + BigInt((match[2] ?? "").padEnd(7, "0"));
 }
 
 export function formatXlmAmount(amount: number): string {
-  return amount.toFixed(7).replace(/\\.?0+$/, "");
+  return amount.toFixed(7).replace(/\.?0+$/, "");
 }

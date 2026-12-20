@@ -1,6 +1,12 @@
+/**
+ * Extract the client IP from a Next.js Request.
+ * Tries x-forwarded-for first (reverse-proxy / CDN), then x-real-ip,
+ * and falls back to "unknown" when neither header is present.
+ */
 export function getClientIp(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for");
   if (forwarded) {
+    // x-forwarded-for may be a comma-separated list; the first entry is the client
     const first = forwarded.split(",")[0].trim();
     if (first) return first;
   }
@@ -14,8 +20,8 @@ type RateLimitBucket = {
 };
 
 type RateLimitResult =
-  | { allowed: true; remaining: number }
-  | { allowed: false; retryAfterSeconds: number; remaining: number };
+  | { allowed: true }
+  | { allowed: false; retryAfterSeconds: number };
 
 type RateLimitStore = Map<string, RateLimitBucket>;
 
@@ -42,14 +48,13 @@ export function checkRateLimit(
     return {
       allowed: false,
       retryAfterSeconds: Math.max(1, Math.ceil(retryAfterMs / 1000)),
-      remaining: 0,
     };
   }
 
   bucket.hits.push(now);
   buckets.set(key, bucket);
 
-  return { allowed: true, remaining: options.limit - bucket.hits.length };
+  return { allowed: true };
 }
 
 export function rateLimitExceededResponse(retryAfterSeconds: number): Response {
