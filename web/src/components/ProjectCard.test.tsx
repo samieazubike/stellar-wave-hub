@@ -31,6 +31,20 @@ vi.mock("@/context/CompareContext", () => ({
 	}),
 }));
 
+vi.mock("@/context/AuthContext", () => ({
+	useAuth: () => ({
+		user: null,
+		token: null,
+	}),
+}));
+
+vi.mock("@/context/BookmarksContext", () => ({
+	useBookmarks: () => ({
+		isBookmarked: () => false,
+		toggleBookmark: vi.fn(),
+	}),
+}));
+
 const project = {
 	id: 1,
 	name: "Project",
