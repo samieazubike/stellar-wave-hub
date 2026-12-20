@@ -23,27 +23,16 @@ export default function SavedPage() {
 	useEffect(() => {
 		if (authLoading || bookmarksLoading) return;
 		if (!user) {
-			setProjects([]);
-			setProjectsError(null);
-			setProjectsLoading(false);
 			return;
 		}
 		if (bookmarksError) {
-			setProjects([]);
-			setProjectsError(bookmarksError);
-			setProjectsLoading(false);
 			return;
 		}
 		if (projectIds.length === 0) {
-			setProjects([]);
-			setProjectsError(null);
-			setProjectsLoading(false);
 			return;
 		}
 
 		let cancelled = false;
-		setProjectsLoading(true);
-		setProjectsError(null);
 
 		Promise.all(
 			projectIds.map(async (projectId) => {
@@ -84,7 +73,12 @@ export default function SavedPage() {
 		user,
 	]);
 
-	const loading = authLoading || (Boolean(user) && (bookmarksLoading || projectsLoading));
+	const loading =
+		authLoading ||
+		bookmarksLoading ||
+		(Boolean(user) &&
+			projectIds.length > 0 &&
+			projectsLoading);
 	const error = bookmarksError || projectsError;
 
 	return (
