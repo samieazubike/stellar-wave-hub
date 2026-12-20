@@ -89,9 +89,17 @@ export async function GET(
       const r = d.data();
       const ratingId = Number(r.numericId ?? d.id);
       let username = "unknown";
+      let stellarAddress: string | null = null;
       if (r.user_id) {
         const u = await usersCol.ref.doc(String(r.user_id)).get();
-        if (u.exists) username = String(u.data()!.username ?? "unknown");
+        if (u.exists) {
+          const user = u.data()!;
+          username = String(user.username ?? "unknown");
+          stellarAddress =
+            typeof user.stellar_address === "string" && user.stellar_address.trim()
+              ? user.stellar_address.trim()
+              : null;
+        }
       }
 
       // Fetch votes for this rating
@@ -109,6 +117,7 @@ export async function GET(
         ...r,
         id: ratingId,
         username,
+        stellar_address: stellarAddress,
         helpful_count,
         has_voted,
         is_supporter: supporter?.is_supporter ?? false,

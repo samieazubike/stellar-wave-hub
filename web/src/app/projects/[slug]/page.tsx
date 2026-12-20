@@ -92,6 +92,7 @@ interface Rating {
 	username: string;
 	avatar_url?: string | null;
 	user_id: number;
+	stellar_address?: string | null;
 	created_at: string;
 	helpful_count?: number;
 	has_voted?: boolean;
@@ -417,6 +418,7 @@ export default function ProjectDetailPage({
 
 	// Tip dialog
 	const [tipOpen, setTipOpen] = useState(false);
+	const [reviewTipTarget, setReviewTipTarget] = useState<Rating | null>(null);
 
 	// On-chain state
 	const [contractRatingFee, setContractRatingFee] = useState<bigint | null>(null);
@@ -2257,6 +2259,16 @@ export default function ProjectDetailPage({
 													</button>
 												)
 											)}
+											{rating.stellar_address && token && (
+												<button
+													type="button"
+													onClick={() => setReviewTipTarget(rating)}
+													className="inline-flex items-center gap-1 text-solar-bright hover:text-solar transition-colors"
+													aria-label={`Tip reviewer ${rating.username}`}
+												>
+													Tip reviewer
+												</button>
+											)}
 										</div>
 										{editingReplyRatingId === rating.id ? (
 											<div className="mt-4 ml-6 space-y-2 border-l-2 border-nova/30 pl-4">
@@ -2625,7 +2637,8 @@ export default function ProjectDetailPage({
 				<TipDialog
 					open={tipOpen}
 					onOpenChange={setTipOpen}
-					project={{
+					target={{
+						kind: "project",
 						id: project.id,
 						name: project.name,
 						slug: project.slug,
@@ -2644,6 +2657,21 @@ export default function ProjectDetailPage({
 						);
 						setReloadKey((k) => k + 1);
 					}}
+				/>
+			)}
+			{reviewTipTarget?.stellar_address && token && (
+				<TipDialog
+					open={Boolean(reviewTipTarget)}
+					onOpenChange={(open) => {
+						if (!open) setReviewTipTarget(null);
+					}}
+					target={{
+						kind: "reviewer",
+						id: reviewTipTarget.id,
+						username: reviewTipTarget.username,
+						stellar_address: reviewTipTarget.stellar_address,
+					}}
+					token={token}
 				/>
 			)}
 		</div>

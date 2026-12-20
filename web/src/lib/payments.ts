@@ -24,19 +24,58 @@ export interface PaymentRecordInput {
   created_at?: string;
 }
 
-export async function verifyStellarPayment(
+export interface VerifyStellarPaymentOptions {
+  txHash: string;
+  destination: string;
+  minAmountXlm: number;
+  memo?: string;
+}
+
+export function verifyStellarPayment(
+  options: VerifyStellarPaymentOptions,
+): Promise<VerifiedStellarPayment>;
+export function verifyStellarPayment(
   txHash: string,
-  expectedAmountXlm: number,
+  expectedAmountXlm?: number,
   expectedMemo?: string,
+  expectedDestination?: string,
+): Promise<VerifiedStellarPayment>;
+export async function verifyStellarPayment(
+  input: string | VerifyStellarPaymentOptions,
+  expectedAmountXlm?: number,
+  expectedMemoOrDestination?: string,
+  expectedDestination?: string,
 ): Promise<VerifiedStellarPayment> {
+  const isOptions = typeof input !== "string";
+  const txHash = isOptions ? input.txHash : input;
   if (!/^[a-f0-9]{64}$/i.test(txHash)) {
     throw new Error("Invalid Stellar transaction hash");
   }
   const normalizedHash = txHash.toLowerCase();
 
-  const destinationAddress = expectedDestination || process.env.STELLAR_PAYMENT_ADDRESS;
+  const destinationAddress = isOptions
+    ? input.destination
+    : expectedDestination ||
+      (expectedAmountXlm === undefined ? expectedMemoOrDestination : undefined) ||
+      process.env.STELLAR_PAYMENT_ADDRESS;
   if (!destinationAddress) {
-    throw new Error("STELLAR_PAYMENT_ADDRESS is not configured");
+    throw new Error(
+      isOptions
+        ? "Stellar payment destination is required"
+        : "STELLAR_PAYMENT_ADDRESS is not configured",
+    );
+  }
+  const expectedMemo = isOptions
+    ? input.memo
+    : expectedAmountXlm === undefined
+      ? undefined
+      : expectedMemoOrDestination;
+  const minimumAmountXlm = isOptions ? input.minAmountXlm : expectedAmountXlm;
+  if (
+    minimumAmountXlm !== undefined &&
+    (!Number.isFinite(minimumAmountXlm) || minimumAmountXlm <= 0)
+  ) {
+    throw new Error("Expected XLM amount must be a positive number");
   }
 
   const network =
@@ -52,8 +91,11 @@ export async function verifyStellarPayment(
   if (!transaction.successful) {
     throw new Error("Stellar transaction was not successful");
   }
-  if (expectedMemo !== undefined && transaction.memo !== expectedMemo) {
-    throw new Error("Stellar transaction does not contain the required memo");
+  if (
+    expectedMemo !== undefined &&
+    (transaction.memo !== expectedMemo || transaction.memo_type !== "text")
+  ) {
+    throw new Error("Stellar transaction does not contain the required text memo");
   }
 
   const operations = await server
@@ -61,9 +103,9 @@ export async function verifyStellarPayment(
     .forTransaction(normalizedHash)
     .limit(200)
     .call();
-  const expectedStroops = expectedAmountXlm === undefined
+  const expectedStroops = minimumAmountXlm === undefined
     ? null
-    : xlmToStroops(expectedAmountXlm);
+    : xlmToStroops(minimumAmountXlm);
   const payment = operations.records.find(
     (operation) =>
       operation.type === "payment" &&
@@ -71,7 +113,10 @@ export async function verifyStellarPayment(
       operation.asset_type === "native" &&
       operation.to === destinationAddress &&
       xlmToStroops(operation.amount) > BigInt(0) &&
-      (expectedStroops === null || xlmToStroops(operation.amount) === expectedStroops),
+      (expectedStroops === null ||
+        (isOptions
+          ? xlmToStroops(operation.amount) >= expectedStroops
+          : xlmToStroops(operation.amount) === expectedStroops)),
   );
 
   if (!payment || payment.type !== "payment") {
