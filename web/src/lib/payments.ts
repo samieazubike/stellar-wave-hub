@@ -26,8 +26,9 @@ export interface PaymentRecordInput {
 
 export async function verifyStellarPayment(
   txHash: string,
-  expectedAmountXlm: number,
+  expectedAmountXlm: number | undefined,
   expectedMemo?: string,
+  expectedDestination?: string,
 ): Promise<VerifiedStellarPayment> {
   if (!/^[a-f0-9]{64}$/i.test(txHash)) {
     throw new Error("Invalid Stellar transaction hash");

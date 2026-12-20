@@ -32,18 +32,18 @@ beforeEach(() => {
 
 describe("verifyStellarPayment for donations", () => {
   it("uses Horizon's amount and canonicalizes the hash before redemption", async () => {
-    const payment = await verifyStellarPayment(hash.toUpperCase(), undefined, "GDONATIONS");
+    const payment = await verifyStellarPayment(hash.toUpperCase(), undefined, undefined, "GDONATIONS");
     expect(payment).toMatchObject({ txHash: hash, amountXlm: "12.3456789", destinationAddress: "GDONATIONS" });
     expect(lookupTransaction).toHaveBeenCalledWith(hash);
     expect(lookupOperations).toHaveBeenCalledWith(hash);
   });
 
   it("rejects payments to a different address or with zero amount", async () => {
-    await expect(verifyStellarPayment(hash, undefined, "GOTHER")).rejects.toThrow();
+    await expect(verifyStellarPayment(hash, undefined, undefined, "GOTHER")).rejects.toThrow();
     lookupOperations.mockResolvedValue({ records: [{
       type: "payment", transaction_successful: true, asset_type: "native",
       to: "GDONATIONS", from: "GSENDER", amount: "0",
     }] });
-    await expect(verifyStellarPayment(hash, undefined, "GDONATIONS")).rejects.toThrow();
+    await expect(verifyStellarPayment(hash, undefined, undefined, "GDONATIONS")).rejects.toThrow();
   });
 });
