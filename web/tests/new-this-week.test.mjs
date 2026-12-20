@@ -130,8 +130,8 @@ async function listProjects(
 
 function renderHome(newProjects, loading = false) {
   // Positional useState mocks, in declaration order in app/page.tsx:
-  // spotlights, trending, trendingFallback, newThisWeek, featured, loading.
-  const states = [[], [], false, newProjects, [], loading];
+  // spotlights, trending, trendingFallback, newThisWeek, featured, loading, stats.
+  const states = [[], [], false, newProjects, [], loading, { projects: 0, reviews: 0, contributors: 0 }];
   const effects = [];
   const requests = [];
   let stateIndex = 0;

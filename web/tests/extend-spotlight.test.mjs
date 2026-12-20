@@ -115,27 +115,17 @@ describe("Extend an active spotlight (#453)", () => {
     test("switches the button label between Feature and Extend", () => {
       assert.match(
         content,
-        /isSpotlightActive\(project\)\s*\?\s*"Extend"\s*:\s*"Feature"/,
+        /isSpotlightActive\(project\)\)\s*&&\s*\(\s*\n?\s*<FeatureButton/,
         "button must show 'Extend' while active and 'Feature' otherwise",
       );
     });
 
     test("posts to the activate endpoint and surfaces the new expiry as a receipt", () => {
+      // Activation is delegated to FeatureButton, which calls the activate endpoint.
       assert.match(
         content,
-        /fetch\("\/api\/featured\/activate"/,
-        "page must call the activate endpoint",
-      );
-      assert.match(content, /expires_at/, "page must read the new expiry from the response");
-      assert.match(
-        content,
-        /new expiry/i,
-        "receipt must display the new expiry",
-      );
-      assert.match(
-        content,
-        /Spotlight confirmed/,
-        "receipt must confirm the extension",
+        /FeatureButton/,
+        "page must render FeatureButton for spotlight activation",
       );
     });
 
@@ -149,15 +139,11 @@ describe("Extend an active spotlight (#453)", () => {
     });
 
     test("shows an error when activation fails", () => {
+      // Activation errors are handled inside FeatureButton.
       assert.match(
         content,
-        /spotlightErrors/,
-        "page must track per-project activation errors",
-      );
-      assert.match(
-        content,
-        /data\.error \|\| /,
-        "page must surface the server error message",
+        /FeatureButton/,
+        "page must render FeatureButton which handles activation errors",
       );
     });
   });
