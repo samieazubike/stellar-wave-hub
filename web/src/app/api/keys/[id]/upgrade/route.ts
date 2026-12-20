@@ -69,7 +69,7 @@ export async function POST(
     // Verify payment on Horizon
     let verified;
     try {
-      verified = await verifyStellarPayment(txHash, priceXlm, expectedMemo);
+      verified = await verifyStellarPayment(txHash, priceXlm, undefined, expectedMemo);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Payment verification failed";
       return Response.json({ error: message }, { status: 400 });

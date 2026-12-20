@@ -23,6 +23,7 @@ export default function SavedPage() {
 	useEffect(() => {
 		if (authLoading || bookmarksLoading) return;
 		if (!user) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect
 			setProjects([]);
 			setProjectsError(null);
 			setProjectsLoading(false);

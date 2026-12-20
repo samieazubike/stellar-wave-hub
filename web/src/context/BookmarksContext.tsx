@@ -61,6 +61,7 @@ export function BookmarksProvider({children}: {children: ReactNode}) {
 	useEffect(() => {
 		if (authLoading) return;
 		if (!token) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect
 			setProjectIds([]);
 			setError(null);
 			setLoading(false);
