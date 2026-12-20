@@ -10,6 +10,7 @@ import Avatar from "@/components/Avatar";
 import VerifiedBadge from "@/components/VerifiedBadge";
 import ProBadge from "@/components/ProBadge";
 import SupporterBadge from "@/components/SupporterBadge";
+import FeaturedBadge from "@/components/FeaturedBadge";
 import BookmarkButton from "@/components/BookmarkButton";
 import CopyButton from "@/components/CopyButton";
 import ShareButtons from "@/components/ShareButtons";
@@ -58,6 +59,7 @@ interface Project {
 	category: string;
 	status: string;
 	featured: number;
+	featured_expires_at?: string | null;
 	stellar_account_id?: string;
 	stellar_contract_id?: string;
 	stellar_network?: string;
@@ -172,6 +174,7 @@ interface SimilarProject {
 	category: string;
 	status: string;
 	featured: number;
+	featured_expires_at?: string | null;
 	tags?: string;
 	avg_rating?: number;
 	rating_count?: number;
@@ -1111,11 +1114,10 @@ export default function ProjectDetailPage({
 							<h1 className="font-display font-bold text-3xl sm:text-4xl text-starlight">
 								{project.name}
 							</h1>
-							{project.featured === 1 && (
-								<span className="featured-badge tag tag-solar">
-									Featured
-								</span>
-							)}
+							<FeaturedBadge
+								featured={project.featured}
+								featuredExpiresAt={project.featured_expires_at}
+							/>
 							{project.has_active_jobs && project.active_job_url && (
 								<a
 									href={project.active_job_url}

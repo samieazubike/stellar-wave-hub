@@ -5,6 +5,7 @@ import Image from "next/image";
 import VerifiedBadge from "./VerifiedBadge";
 import ProBadge from "./ProBadge";
 import BookmarkButton from "./BookmarkButton";
+import FeaturedBadge, {isFeaturedActive} from "./FeaturedBadge";
 import { useCompare } from "@/context/CompareContext";
 
 interface ProjectCardProps {
@@ -16,6 +17,7 @@ interface ProjectCardProps {
     category: string;
     status: string;
     featured: number;
+    featured_expires_at?: string | null;
     tags?: string;
     avg_rating?: number;
     rating_count?: number;
@@ -74,23 +76,12 @@ export default function ProjectCard({
       }`}
     >
       {/* Featured badge or section badge */}
-      {project.featured === 1 ? (
-        <div
-          className={`featured-badge bg-solar/20 text-solar-bright text-xs font-bold px-2.5 py-1 rounded-full border border-solar/30 flex items-center gap-1 ${
-            variant === "list" ? "shrink-0" : "absolute -top-2 -right-2"
-          }`}
-        >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="currentColor"
-          >
-            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
-          </svg>
-          Featured
-        </div>
-      ) : badge ? (
+      <FeaturedBadge
+        featured={project.featured}
+        featuredExpiresAt={project.featured_expires_at}
+        className={variant === "list" ? "shrink-0" : "absolute -top-2 -right-2"}
+      />
+      {!isFeaturedActive(project.featured, project.featured_expires_at) && badge ? (
         <div
           className={`text-xs font-bold px-2.5 py-1 rounded-full border flex items-center gap-1 ${
             variant === "list" ? "shrink-0" : "absolute -top-2 -right-2"
