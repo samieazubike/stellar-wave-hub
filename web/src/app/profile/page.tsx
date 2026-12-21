@@ -21,8 +21,10 @@ import {
 import { Input } from "@/components/ui/input";
 
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Award,
+  ExternalLink,
   FileCheck2,
   FolderPlus,
   Link2,
@@ -30,6 +32,7 @@ import {
 } from "lucide-react";
 import type { Achievement } from "@/lib/achievements";
 import type { SupporterStatus } from "@/lib/supporters";
+import type { TipHistory, TipHistoryEntry } from "@/lib/tips-history";
 
 const ACHIEVEMENT_ICONS = {
   "first-review": FileCheck2,
@@ -55,6 +58,85 @@ const ACHIEVEMENT_ACCENTS = {
   "on-chain-reviewer": "text-nova-bright bg-nova/10 border-nova/20",
   "early-supporter": "text-rose-300 bg-rose-400/10 border-rose-300/20",
 } as const;
+
+/** StellarExpert explorer base for a tip's network. */
+function tipExplorerUrl(entry: TipHistoryEntry): string {
+  const base =
+    entry.network === "testnet"
+      ? "https://stellar.expert/explorer/testnet"
+      : "https://stellar.expert/explorer/public";
+  return `${base}/tx/${entry.tx_hash}`;
+}
+
+function formatXlm(amount: number): string {
+  return `${amount.toLocaleString(undefined, { maximumFractionDigits: 2 })} XLM`;
+}
+
+function TipHistoryList({
+  entries,
+  emptyLabel,
+}: {
+  entries: TipHistoryEntry[];
+  emptyLabel: string;
+}) {
+  if (entries.length === 0) {
+    return (
+      <p className="rounded-xl border border-dust/20 bg-stardust/20 px-4 py-6 text-center text-sm text-ash">
+        {emptyLabel}
+      </p>
+    );
+  }
+
+  return (
+    <ul className="divide-y divide-dust/20">
+      {entries.map((entry) => (
+        <li
+          key={`${entry.tx_hash}-${entry.project?.id ?? "none"}`}
+          className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+        >
+          <div className="min-w-0">
+            <p className="text-sm font-semibold text-starlight">
+              {entry.project ? (
+                <Link
+                  href={`/projects/${entry.project.slug}`}
+                  className="hover:text-nova-bright"
+                >
+                  {entry.project.name}
+                </Link>
+              ) : (
+                "Deleted project"
+              )}
+            </p>
+            <p className="mt-0.5 text-xs text-ash">
+              {entry.created_at
+                ? new Date(entry.created_at).toLocaleDateString(undefined, {
+                    year: "numeric",
+                    month: "short",
+                    day: "numeric",
+                  })
+                : "Unknown date"}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="font-mono text-sm text-aurora-bright">
+              {formatXlm(entry.amount_xlm)}
+            </span>
+            <a
+              href={tipExplorerUrl(entry)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="tag tag-plasma inline-flex items-center gap-1.5 text-[11px]"
+              aria-label={`View tip transaction ${entry.tx_hash} on StellarExpert`}
+            >
+              StellarExpert
+              <ExternalLink size={11} aria-hidden="true" />
+            </a>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 const profileSchema = z.object({
   username: z
@@ -161,6 +243,26 @@ export default function ProfilePage() {
     enabled: !!user && !!token,
   });
   const supporter = supporterQuery.data;
+
+  const tipsQuery = useQuery<TipHistory>({
+    queryKey: ["tip-history", user?.id],
+    queryFn: async ({ signal }) => {
+      const res = await fetch("/api/tips/me", {
+        headers: { Authorization: `Bearer ${token}` },
+        signal,
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load tip history");
+      return {
+        sent: Array.isArray(data.sent) ? data.sent : [],
+        received: Array.isArray(data.received) ? data.received : [],
+      };
+    },
+    enabled: !!user && !!token,
+  });
+  const tipsSent = tipsQuery.data?.sent ?? [];
+  const tipsReceived = tipsQuery.data?.received ?? [];
+  const tipsError = tipsQuery.error?.message ?? "";
 
   const isModerator = user?.role === "maintainer" || user?.role === "admin";
 
@@ -460,6 +562,62 @@ export default function ProfilePage() {
               );
             })}
           </div>
+        )}
+      </section>
+
+      {/* Tips sent and received (#473) */}
+      <section
+        aria-labelledby="tips-heading"
+        className="glass rounded-2xl p-6 mb-6 animate-in animate-in-delay-1"
+      >
+        <div className="mb-5">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-solar-bright">
+            On-chain support
+          </p>
+          <h2 id="tips-heading" className="font-semibold text-lg text-starlight mt-1">
+            Tips
+          </h2>
+        </div>
+
+        {tipsError ? (
+          <p
+            role="alert"
+            className="rounded-xl border border-supernova/20 bg-supernova/10 px-4 py-3 text-sm text-supernova"
+          >
+            {tipsError}
+          </p>
+        ) : tipsQuery.isLoading ? (
+          <div className="space-y-3" aria-label="Loading tip history">
+            {[0, 1, 2].map((item) => (
+              <div
+                key={item}
+                className="h-14 rounded-xl border border-dust/20 bg-stardust/30 animate-pulse"
+              />
+            ))}
+          </div>
+        ) : (
+          <Tabs defaultValue="sent">
+            <TabsList aria-label="Tip history">
+              <TabsTrigger value="sent">
+                Sent ({tipsSent.length})
+              </TabsTrigger>
+              <TabsTrigger value="received">
+                Received ({tipsReceived.length})
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="sent">
+              <TipHistoryList
+                entries={tipsSent}
+                emptyLabel="You have not sent any tips yet. Open a project to send one."
+              />
+            </TabsContent>
+            <TabsContent value="received">
+              <TipHistoryList
+                entries={tipsReceived}
+                emptyLabel="Your projects have not received any tips yet."
+              />
+            </TabsContent>
+          </Tabs>
         )}
       </section>
 
