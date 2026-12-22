@@ -444,6 +444,29 @@ Replace `YOUR_GITHUB_USERNAME`, `Your Name`, `YOUR_X_HANDLE`, and the role/proje
 	<sub>Researcher — Soroban Security Scanner</sub>
 </div>
 
+<div
+	style="display:inline-block;width:130px;vertical-align:top;text-align:center;margin:8px"
+>
+	<a href="https://github.com/Menjay7">
+		<img
+			src="https://github.com/Menjay7.png"
+			width="80"
+			style="border-radius:50%"
+			alt="Menjay7"
+		/>
+		<br />
+		<sub><b>MeNdY</b></sub>
+	</a>
+	<br />
+	<a href="https://github.com/Menjay7"
+		><img
+			src="https://img.shields.io/badge/-GitHub-181717?logo=github&logoColor=white&style=flat-square"
+			alt="GitHub"
+	/></a>
+	<br />
+	<sub>Reviewer — OverSync, AgentPay, Sanctifier, SafeTrust, MERCATO, LancePay, Linkora-social, PromptHash</sub>
+</div>
+
 <table>
   <tr>
     <td align="center">
