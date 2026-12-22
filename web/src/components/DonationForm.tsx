@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { ArrowUpRight, CheckCircle2, Heart, Wallet } from "lucide-react";
 import { payWithFreighter } from "@/lib/payments-client";
+import { useWalletMissingDialog } from "@/components/WalletMissingDialog";
 
 const PRESETS = [5, 20, 50, 100] as const;
 const destination = process.env.NEXT_PUBLIC_DONATION_DESTINATION;
@@ -17,6 +18,7 @@ export function DonationForm() {
   const [pendingHash, setPendingHash] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<{ hash: string; amount: string } | null>(null);
   const [error, setError] = useState("");
+  const walletMissing = useWalletMissingDialog();
 
   const validAmount = /^(?:0|[1-9]\d{0,6})(?:\.\d{1,7})?$/.test(amount) && Number(amount) > 0;
 
@@ -48,7 +50,9 @@ export function DonationForm() {
       setPendingHash(null);
       setMessage("");
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Could not complete the donation.");
+      if (!walletMissing.handleWalletError(reason, submit)) {
+        setError(reason instanceof Error ? reason.message : "Could not complete the donation.");
+      }
     } finally {
       setBusy(false);
     }
@@ -128,6 +132,7 @@ export function DonationForm() {
         </button>
         <p className="mt-4 flex items-center justify-center gap-2 text-center text-xs text-ash"><Wallet size={14} aria-hidden="true" /> Freighter will ask you to approve the payment.</p>
       </div>
+      {walletMissing.dialog}
     </div>
   );
 }

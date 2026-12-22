@@ -25,6 +25,7 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import TipDialog from "@/components/TipDialog";
+import {useWalletMissingDialog} from "@/components/WalletMissingDialog";
 import Link from "next/link";
 import {apiFetch, isApiFetchError} from "@/lib/api-fetch";
 import {useRetryCountdown} from "@/lib/use-retry-countdown";
@@ -393,6 +394,7 @@ export default function ProjectDetailPage({
 }) {
 	const {slug} = use(params);
 	const {user, token} = useAuth();
+	const walletMissing = useWalletMissingDialog();
 	const {record: recordRecentlyViewed} = useRecentlyViewed();
 	const [project, setProject] = useState<Project | null>(null);
 	const [ratings, setRatings] = useState<Rating[]>([]);
@@ -922,7 +924,7 @@ export default function ProjectDetailPage({
 		} catch (err) {
 			if (isApiFetchError(err) && err.status === 429) {
 				startRetryCountdown(err.retryAfterSeconds ?? 1);
-			} else {
+			} else if (!walletMissing.handleWalletError(err, performRating)) {
 				setRatingMsg(err instanceof Error ? err.message : "Failed to submit");
 			}
 		}
@@ -2646,6 +2648,7 @@ export default function ProjectDetailPage({
 					}}
 				/>
 			)}
+			{walletMissing.dialog}
 		</div>
 	);
 }

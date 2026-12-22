@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { FreighterMissingError } from "@/lib/freighter-errors";
+import { useWalletMissingDialog } from "@/components/WalletMissingDialog";
 
 export type VerifiedProject = {
   owner_verified_at: string | null;
@@ -17,6 +19,7 @@ export default function VerifyOwnership({ projectId, account, token, verified, d
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const walletMissing = useWalletMissingDialog();
 
   async function verify() {
     if (busy || disabled) return;
@@ -26,7 +29,7 @@ export default function VerifyOwnership({ projectId, account, token, verified, d
       const { isConnected, requestAccess, signTransaction } = await import("@stellar/freighter-api");
       const connection = await isConnected();
       if (connection.error || !connection.isConnected) {
-        throw new Error("Install the Freighter browser extension to verify ownership.");
+        throw new FreighterMissingError();
       }
       const access = await requestAccess();
       if (access.error) throw new Error(access.error.message || "Wallet access denied.");
@@ -58,7 +61,9 @@ export default function VerifyOwnership({ projectId, account, token, verified, d
         owner_verified_address: result.project.owner_verified_address,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Ownership verification failed. Please try again.");
+      if (!walletMissing.handleWalletError(err, verify)) {
+        setError(err instanceof Error ? err.message : "Ownership verification failed. Please try again.");
+      }
     } finally {
       setBusy(false);
     }
@@ -76,6 +81,7 @@ export default function VerifyOwnership({ projectId, account, token, verified, d
         {busy ? "Verifying..." : verified ? "Ownership verified" : "Verify ownership"}
       </button>
       {error && <p role="alert" className="text-sm text-supernova">{error}</p>}
+      {walletMissing.dialog}
     </div>
   );
 }

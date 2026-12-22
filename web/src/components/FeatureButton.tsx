@@ -7,6 +7,7 @@ import { payWithFreighter } from "@/lib/payments-client";
 import { PayFallback } from "@/components/PayFallback";
 import { PromoCodeInput } from "@/components/PromoCodeInput";
 import { XlmPrice } from "@/components/XlmPrice";
+import { useWalletMissingDialog } from "@/components/WalletMissingDialog";
 
 interface FeaturedConfig {
   tiers: FeaturedTier[];
@@ -29,6 +30,7 @@ export function FeatureButton({ projectId, onActivated }: FeatureButtonProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const walletMissing = useWalletMissingDialog();
   const [promo, setPromo] = useState<{
     days: number;
     code: string | null;
@@ -131,13 +133,15 @@ export function FeatureButton({ projectId, onActivated }: FeatureButtonProps) {
       }
       await requestActivation(txHash);
     } catch (reason) {
-      const message =
-        reason instanceof Error ? reason.message : "Could not activate featured placement.";
-      setError(
-        txHash && !message.includes(txHash)
-          ? `${message} Payment transaction: ${txHash}.`
-          : message,
-      );
+      if (!walletMissing.handleWalletError(reason, activate)) {
+        const message =
+          reason instanceof Error ? reason.message : "Could not activate featured placement.";
+        setError(
+          txHash && !message.includes(txHash)
+            ? `${message} Payment transaction: ${txHash}.`
+            : message,
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -162,6 +166,7 @@ export function FeatureButton({ projectId, onActivated }: FeatureButtonProps) {
           {message}
         </p>
       )}
+      {walletMissing.dialog}
 
       {open && (
         <div className="mt-3 w-full sm:w-[22rem] rounded-xl border border-nova/20 bg-space/90 p-4">

@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import {apiFetch} from "@/lib/api-fetch";
+import {FreighterMissingError} from "@/lib/freighter-errors";
 
 interface User {
   id: number;
@@ -104,9 +105,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Check if Freighter is installed
     const connResult = await isConnected();
     if (connResult.error || !connResult.isConnected) {
-      throw new Error(
-        "Freighter wallet not found. Please install the Freighter browser extension."
-      );
+      throw new FreighterMissingError();
     }
 
     // Request access and get public key

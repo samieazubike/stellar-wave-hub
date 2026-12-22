@@ -26,6 +26,7 @@ import {
   transferAdminOnChain,
 } from "@/lib/ratingContract";
 import { Textarea } from "@/components/ui/textarea";
+import { useWalletMissingDialog } from "@/components/WalletMissingDialog";
 import {
   Select,
   SelectTrigger,
@@ -1795,6 +1796,7 @@ function TreasuryHistoryChart({ token }: { token: string | null }) {
 }
 
 function ContractPanel({ adminAddress, token }: { adminAddress: string; token: string | null }) {
+  const walletMissing = useWalletMissingDialog();
   const [info, setInfo] = useState<ContractInfo>({
     version: null, wasmVersion: null, admin: null,
     ratingFee: null, registrationFee: null, treasuryBalance: null,
@@ -1852,7 +1854,9 @@ function ContractPanel({ adminAddress, token }: { adminAddress: string; token: s
       setTxMsg({ text: `${label} confirmed.`, hash });
       fetchInfo();
     } catch (err) {
-      setTxMsg({ text: err instanceof Error ? err.message : "Failed" });
+      if (!walletMissing.handleWalletError(err, () => run(label, fn))) {
+        setTxMsg({ text: err instanceof Error ? err.message : "Failed" });
+      }
     }
     setBusy(false);
   }
@@ -2099,6 +2103,7 @@ function ContractPanel({ adminAddress, token }: { adminAddress: string; token: s
           </button>
         </div>
       </div>
+      {walletMissing.dialog}
     </div>
   );
 }

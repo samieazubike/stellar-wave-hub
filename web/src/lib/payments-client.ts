@@ -10,6 +10,7 @@ import {
   TransactionBuilder,
 } from "@stellar/stellar-sdk";
 import { formatXlmAmount } from "@/lib/featured-pricing";
+import { FreighterMissingError } from "@/lib/freighter-errors";
 
 export interface Sep7PayUriOptions {
   destination: string;
@@ -54,7 +55,7 @@ export async function payWithFreighter({
 
   const connection = await isConnected();
   if (connection.error || !connection.isConnected) {
-    throw new Error("Freighter wallet not found. Please install the extension.");
+    throw new FreighterMissingError();
   }
 
   const access = await requestAccess();
