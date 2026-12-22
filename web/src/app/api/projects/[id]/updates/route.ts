@@ -1,14 +1,9 @@
 import { getAuthUser, hasMinRole } from "@/lib/auth";
 import { nextId, projectUpdatesCol, projectsCol, usersCol } from "@/lib/db";
 import { parseJsonBody } from "@/lib/validation/parse-body";
-import { z } from "zod";
+import { createProjectUpdateSchema } from "@/lib/validation/schemas/project-updates";
 
 export const dynamic = "force-dynamic";
-
-const createUpdateSchema = z.object({
-  title: z.string().trim().min(1, "Title is required").max(120, "Title must be 120 characters or fewer"),
-  body: z.string().trim().min(1, "Body is required").max(5000, "Body must be 5000 characters or fewer"),
-});
 
 async function findProject(id: string) {
   if (/^\d+$/.test(id)) {
@@ -73,7 +68,7 @@ export async function POST(
       return Response.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const parsed = await parseJsonBody(request, createUpdateSchema);
+    const parsed = await parseJsonBody(request, createProjectUpdateSchema);
     if (!parsed.success) return parsed.response;
 
     const numericId = await nextId("project_updates");

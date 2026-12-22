@@ -46,6 +46,16 @@ export function invalidJsonResponse(): Response {
   );
 }
 
+export function invalidFormDataResponse(): Response {
+  return Response.json(
+    {
+      error: "Invalid form-data body",
+      fieldErrors: {},
+    },
+    { status: 400 },
+  );
+}
+
 type ParseResult<T> =
   | { success: true; data: T }
   | { success: false; response: Response };
@@ -63,6 +73,26 @@ export async function parseJsonBody<T>(
   }
 
   const result = schema.safeParse(json);
+  if (!result.success) {
+    return { success: false, response: validationErrorResponse(result.error) };
+  }
+
+  return { success: true, data: result.data };
+}
+
+export async function parseFormDataBody<T>(
+  request: Request,
+  schema: z.ZodType<T>,
+): Promise<ParseResult<T>> {
+  let formData: FormData;
+
+  try {
+    formData = await request.formData();
+  } catch {
+    return { success: false, response: invalidFormDataResponse() };
+  }
+
+  const result = schema.safeParse({ files: formData.getAll("files") });
   if (!result.success) {
     return { success: false, response: validationErrorResponse(result.error) };
   }

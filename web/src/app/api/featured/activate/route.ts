@@ -10,6 +10,8 @@ import {
   releasePromoCode,
   type PromoCode,
 } from "@/lib/promo-codes";
+import { parseJsonBody } from "@/lib/validation/parse-body";
+import { activateFeaturedProjectSchema } from "@/lib/validation/schemas/featured";
 import { GET as getPromoQuote } from "../quote/route";
 
 export const dynamic = "force-dynamic";
@@ -28,30 +30,13 @@ export async function POST(request: Request) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  const parsed = await parseJsonBody(request, activateFeaturedProjectSchema);
+  if (!parsed.success) return parsed.response;
+
   try {
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return Response.json({ error: "Invalid request body" }, { status: 400 });
-    }
-    const requestBody =
-      body && typeof body === "object" ? body as Record<string, unknown> : {};
-    if ("projectId" in requestBody || "txHash" in requestBody) {
+    const requestBody = parsed.data;
+    if ("projectId" in requestBody) {
       const { projectId, txHash } = requestBody;
-      if (
-        typeof projectId !== "number" ||
-        !Number.isSafeInteger(projectId) ||
-        projectId <= 0
-      ) {
-        return Response.json({ error: "Project ID is required" }, { status: 400 });
-      }
-      if (typeof txHash !== "string" || !/^[a-f0-9]{64}$/i.test(txHash)) {
-        return Response.json(
-          { error: "A valid Stellar transaction hash is required" },
-          { status: 400 },
-        );
-      }
 
       const supabase = getSupabase();
       const { data: project, error: projectError } = await supabase
@@ -149,17 +134,6 @@ export async function POST(request: Request) {
     const { project_id, days, tx_hash, promoCode, promo_code } =
       requestBody;
 
-    if (
-      typeof project_id !== "number" ||
-      !Number.isSafeInteger(project_id) ||
-      project_id <= 0
-    ) {
-      return Response.json({ error: "Project ID is required" }, { status: 400 });
-    }
-    if (typeof days !== "number" || !Number.isInteger(days)) {
-      return Response.json({ error: "A spotlight duration is required" }, { status: 400 });
-    }
-
     const supabase = getSupabase();
 
     const { data: project, error: projError } = await supabase
@@ -219,7 +193,7 @@ export async function POST(request: Request) {
       }
     };
 
-    if (finalPrice > 0 && (typeof tx_hash !== "string" || !/^[a-f0-9]{64}$/i.test(tx_hash))) {
+    if (finalPrice > 0 && !tx_hash) {
       await releaseClaim();
       return Response.json(
         { error: "A valid Stellar transaction hash is required" },
@@ -228,9 +202,9 @@ export async function POST(request: Request) {
     }
 
     let payment: Awaited<ReturnType<typeof verifyStellarPayment>> | null = null;
-    if (finalPrice > 0) {
+    if (finalPrice > 0 && tx_hash) {
       try {
-        payment = await verifyStellarPayment(tx_hash as string, finalPrice);
+        payment = await verifyStellarPayment(tx_hash, finalPrice);
       } catch (paymentError) {
         await releaseClaim();
         throw paymentError;

@@ -1,6 +1,8 @@
 import { getAuthUser } from "@/lib/auth";
 import { getSupabase } from "@/lib/firebase";
 import { projectsCol } from "@/lib/db";
+import { parseJsonBody } from "@/lib/validation/parse-body";
+import { projectPrioritySchema } from "@/lib/validation/schemas/project-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -22,15 +24,12 @@ export async function POST(
     return Response.json({ error: "Invalid project ID" }, { status: 400 });
   }
 
-  let body: { tx_hash?: string; duration_days?: number } = {};
-  try {
-    body = await request.json();
-  } catch {
-    // allow empty body — defaults apply
-  }
+  const parsed = await parseJsonBody(request, projectPrioritySchema);
+  if (!parsed.success) return parsed.response;
+  const body = parsed.data;
 
-  const durationDays = Number(body.duration_days) > 0 ? Number(body.duration_days) : 7;
-  const txHash = body.tx_hash ? String(body.tx_hash).trim() : `priority_tx_${Date.now()}`;
+  const durationDays = body.duration_days ?? 7;
+  const txHash = body.tx_hash ?? `priority_tx_${Date.now()}`;
 
   // Fetch the project from Firestore to verify ownership and status
   const snap = await projectsCol.ref

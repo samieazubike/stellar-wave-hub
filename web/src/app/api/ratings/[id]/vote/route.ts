@@ -1,6 +1,6 @@
 import { ratingsCol, ratingVotesCol, nextId } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
-import { parseJsonBody } from "@/lib/validation/parse-body";
+import { validationErrorResponse } from "@/lib/validation/parse-body";
 import { voteRatingSchema } from "@/lib/validation/schemas/ratings";
 
 export const dynamic = "force-dynamic";
@@ -21,10 +21,9 @@ export async function POST(
   }
 
   const { id } = await params;
-  const ratingId = Number(id);
-  if (!ratingId || Number.isNaN(ratingId)) {
-    return Response.json({ error: "Invalid rating ID" }, { status: 400 });
-  }
+  const parsed = voteRatingSchema.safeParse({ rating_id: id });
+  if (!parsed.success) return validationErrorResponse(parsed.error);
+  const { rating_id: ratingId } = parsed.data;
 
   try {
     const ratingDoc = await ratingsCol.ref.doc(String(ratingId)).get();
@@ -104,10 +103,9 @@ export async function DELETE(
   }
 
   const { id } = await params;
-  const ratingId = Number(id);
-  if (!ratingId || Number.isNaN(ratingId)) {
-    return Response.json({ error: "Invalid rating ID" }, { status: 400 });
-  }
+  const parsed = voteRatingSchema.safeParse({ rating_id: id });
+  if (!parsed.success) return validationErrorResponse(parsed.error);
+  const { rating_id: ratingId } = parsed.data;
 
   try {
     const existing = await ratingVotesCol.ref

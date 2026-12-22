@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { getAuthUser } from "@/lib/auth";
 import { getSupabase } from "@/lib/firebase";
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/rate-limit";
+import { parseFormDataBody } from "@/lib/validation/parse-body";
+import { uploadFilesSchema } from "@/lib/validation/schemas/uploads";
 import {
   ALLOWED_MIME_TYPES,
   KIND_INFO,
@@ -40,20 +42,14 @@ export async function POST(request: Request) {
     return Response.json({ error: "Request too large" }, { status: 413 });
   }
 
+  const parsed = await parseFormDataBody(request, uploadFilesSchema);
+  if (!parsed.success) return parsed.response;
+
   try {
-    const formData = await request.formData();
-    const entries = formData.getAll("files");
-
-    if (!entries.length) return badRequest("No files provided");
-    if (entries.length > MAX_FILES) {
-      return badRequest(`Maximum ${MAX_FILES} files allowed`);
-    }
-
     // Validate every file before uploading any, so a bad file never leaves partial uploads
     const validated: { buffer: Buffer; kind: ImageKind }[] = [];
 
-    for (const entry of entries) {
-      if (!(entry instanceof File)) return badRequest("Invalid file field");
+    for (const entry of parsed.data.files) {
       if (entry.size === 0) return badRequest(`Empty file: ${entry.name}`);
       if (entry.size > MAX_FILE_SIZE) {
         return badRequest(`File too large: ${entry.name} (max 2MB)`);

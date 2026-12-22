@@ -2,6 +2,8 @@ import { getAuthUser } from "@/lib/auth";
 import { getSupabase } from "@/lib/firebase";
 import { verifyStellarPayment } from "@/lib/payments";
 import { getProPriceXlm } from "@/lib/pro";
+import { parseJsonBody } from "@/lib/validation/parse-body";
+import { activateProjectProSchema } from "@/lib/validation/schemas/project-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -43,23 +45,9 @@ export async function POST(
     return Response.json({ error: "Invalid project ID" }, { status: 400 });
   }
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return Response.json({ error: "Invalid request body" }, { status: 400 });
-  }
-
-  const txHash =
-    body && typeof body === "object"
-      ? (body as Record<string, unknown>).tx_hash
-      : undefined;
-  if (typeof txHash !== "string" || !/^[a-f0-9]{64}$/i.test(txHash)) {
-    return Response.json(
-      { error: "A valid Stellar transaction hash is required" },
-      { status: 400 },
-    );
-  }
+  const parsed = await parseJsonBody(request, activateProjectProSchema);
+  if (!parsed.success) return parsed.response;
+  const { tx_hash: txHash } = parsed.data;
 
   try {
     const supabase = getSupabase();
