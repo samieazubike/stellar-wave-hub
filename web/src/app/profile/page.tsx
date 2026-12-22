@@ -30,6 +30,7 @@ import {
 } from "lucide-react";
 import type { Achievement } from "@/lib/achievements";
 import type { SupporterStatus } from "@/lib/supporters";
+import { computeProfileCompleteness } from "@/lib/profile-completeness";
 
 const ACHIEVEMENT_ICONS = {
   "first-review": FileCheck2,
@@ -341,6 +342,8 @@ export default function ProfilePage() {
     );
   }
 
+  const completeness = computeProfileCompleteness(user);
+
   return (
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       {/* Header */}
@@ -364,7 +367,7 @@ export default function ProfilePage() {
                 <span>Joined {new Date(user.created_at).toLocaleDateString()}</span>
               )}
             </div>
-            <div>
+            <div id="avatar" className="scroll-mt-24">
               <div className="mt-2 flex items-center gap-3 text-sm">
                 <label className="btn-ghost !py-1 !px-3 text-xs cursor-pointer">
                   {avatarUploading ? "Uploading..." : "Change avatar"}
@@ -394,6 +397,90 @@ export default function ProfilePage() {
           </div>
         </div>
       </div>
+
+      {/* Profile completeness meter */}
+      <section
+        aria-labelledby="profile-completeness-heading"
+        className="glass rounded-2xl p-6 mb-6 animate-in animate-in-delay-1"
+      >
+        <div className="flex items-center justify-between gap-3 mb-4">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-plasma-bright">
+              Profile completeness
+            </p>
+            <h2 id="profile-completeness-heading" className="font-semibold text-lg text-starlight mt-1">
+              Your profile is {completeness.percentage}% complete
+            </h2>
+          </div>
+          <span className="rounded-full border border-dust/30 bg-stardust/50 px-3 py-1 text-xs text-ash">
+            {completeness.completed} / {completeness.total} done
+          </span>
+        </div>
+
+        <div
+          className="h-2 w-full overflow-hidden rounded-full bg-stardust/50"
+          role="progressbar"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={completeness.percentage}
+          aria-label="Profile completeness"
+        >
+          <div
+            className="h-full rounded-full bg-gradient-to-r from-plasma to-aurora transition-all duration-500"
+            style={{ width: `${completeness.percentage}%` }}
+          />
+        </div>
+
+        <ul className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {completeness.fields.map((field) => (
+            <li key={field.key}>
+              <a
+                href={field.href}
+                className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm transition-colors ${
+                  field.complete
+                    ? "border-aurora/20 bg-aurora/[0.04] text-aurora-bright"
+                    : "border-dust/20 bg-stardust/20 text-moonlight hover:border-plasma/30"
+                }`}
+                aria-label={`${field.label}: ${field.complete ? "complete" : "missing"}`}
+              >
+                <span className="flex items-center gap-2">
+                  {field.complete ? (
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="M20 6 9 17l-5-5" />
+                    </svg>
+                  ) : (
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      aria-hidden="true"
+                    >
+                      <circle cx="12" cy="12" r="9" />
+                    </svg>
+                  )}
+                  {field.label}
+                </span>
+                <span className="text-xs text-ash">
+                  {field.complete ? "Complete" : "Add"}
+                </span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
 
       {/* Achievement badges */}
       <section
@@ -530,7 +617,7 @@ export default function ProfilePage() {
       )}
 
       {/* Wallet Section */}
-      <div className="glass rounded-2xl p-6 mb-6 animate-in animate-in-delay-1">
+      <div id="wallet" className="glass rounded-2xl p-6 mb-6 animate-in animate-in-delay-1 scroll-mt-24">
         <div className="flex items-center gap-3 mb-4">
           <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-plasma/30 to-aurora/30 border border-plasma/20 flex items-center justify-center">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--plasma-bright)" strokeWidth="2">
@@ -643,7 +730,7 @@ export default function ProfilePage() {
                 control={form.control}
                 name="bio"
                 render={({ field }) => (
-                  <FormItem className="md:col-span-2">
+                  <FormItem id="bio" className="md:col-span-2 scroll-mt-24">
                     <FormLabel>Bio</FormLabel>
                     <FormControl>
                       <Textarea
@@ -659,7 +746,7 @@ export default function ProfilePage() {
             </div>
 
             {/* Social links */}
-            <div className="pt-4 border-t border-dust/20">
+            <div id="social-links" className="pt-4 border-t border-dust/20 scroll-mt-24">
               <h3 className="text-sm font-semibold text-moonlight uppercase tracking-wider mb-4">
                 Social Links
               </h3>
