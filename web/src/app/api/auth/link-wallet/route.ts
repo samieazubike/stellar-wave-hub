@@ -4,13 +4,24 @@ import { usersCol } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { parseJsonBody } from "@/lib/validation/parse-body";
 import { walletAuthSchema } from "@/lib/validation/schemas/auth";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
+
+const LINK_WALLET_RATE_LIMIT = { limit: 10, windowMs: 60_000 };
 
 function challengesCol() { return firestore.collection("auth_challenges"); }
 
 export async function POST(request: Request) {
   const auth = getAuthUser(request);
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
+
+  const rateLimit = checkRateLimit(
+    `auth:link-wallet:user:${auth.userId}`,
+    LINK_WALLET_RATE_LIMIT,
+  );
+  if (!rateLimit.allowed) {
+    return rateLimitExceededResponse(rateLimit.retryAfterSeconds);
+  }
 
   const parsed = await parseJsonBody(request, walletAuthSchema);
   if (!parsed.success) return parsed.response;
