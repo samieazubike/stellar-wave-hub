@@ -1,10 +1,10 @@
 import { Horizon } from "@stellar/stellar-sdk";
-import { z } from "zod";
 import { getAuthUser } from "@/lib/auth";
 import { getSupabase } from "@/lib/firebase";
 import { heroSponsorsCol } from "@/lib/db";
 import { checkRateLimit, getClientIp, rateLimitExceededResponse } from "@/lib/rate-limit";
 import { parseJsonBody } from "@/lib/validation/parse-body";
+import { bookHeroSponsorSchema } from "@/lib/validation/schemas/sponsors";
 import { buildMemo, getPrice } from "@/lib/pricing";
 
 export const dynamic = "force-dynamic";
@@ -124,13 +124,6 @@ export async function GET() {
   }
 }
 
-const bookHeroSchema = z.object({
-  weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "weekStart must be YYYY-MM-DD"),
-  projectId: z.coerce.number().int().positive(),
-  headline: z.string().max(160).optional(),
-  txHash: z.string().regex(/^[0-9a-fA-F]{64}$/, "txHash must be a Stellar transaction hash"),
-});
-
 /** POST /api/sponsors/hero — verify the payment on Horizon and book one week. */
 export async function POST(request: Request) {
   const auth = getAuthUser(request);
@@ -139,7 +132,7 @@ export async function POST(request: Request) {
   const rateLimit = checkRateLimit(`hero-sponsor:${getClientIp(request)}`, bookingRateLimit);
   if (!rateLimit.allowed) return rateLimitExceededResponse(rateLimit.retryAfterSeconds);
 
-  const parsed = await parseJsonBody(request, bookHeroSchema);
+  const parsed = await parseJsonBody(request, bookHeroSponsorSchema);
   if (!parsed.success) return parsed.response;
   const { weekStart, projectId, headline, txHash } = parsed.data;
 

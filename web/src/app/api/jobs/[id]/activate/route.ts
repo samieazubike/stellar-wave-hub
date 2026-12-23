@@ -3,6 +3,8 @@ import {getSupabase} from "@/lib/firebase";
 import {buildMemo, getPrice} from "@/lib/pricing";
 import {notifyPurchase} from "@/lib/notify";
 import {verifyStellarPayment} from "@/lib/payments";
+import {parseJsonBody} from "@/lib/validation/parse-body";
+import {activateJobSchema} from "@/lib/validation/schemas/jobs";
 
 export const dynamic = "force-dynamic";
 
@@ -21,25 +23,9 @@ export async function POST(request: Request, {params}: Params) {
 	const id = parseId((await params).id);
 	if (!id) return Response.json({error: "Invalid job ID"}, {status: 400});
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return Response.json({error: "Invalid request body"}, {status: 400});
-	}
-
-	const txHash = body && typeof body === "object"
-		? (body as Record<string, unknown>).tx_hash
-		: undefined;
-	const featured = body && typeof body === "object"
-		? (body as Record<string, unknown>).featured
-		: false;
-	if (typeof txHash !== "string" || !/^[a-f0-9]{64}$/i.test(txHash)) {
-		return Response.json({error: "A valid Stellar transaction hash is required"}, {status: 400});
-	}
-	if (typeof featured !== "boolean") {
-		return Response.json({error: "featured must be a boolean"}, {status: 400});
-	}
+	const parsed = await parseJsonBody(request, activateJobSchema);
+	if (!parsed.success) return parsed.response;
+	const {tx_hash: txHash, featured} = parsed.data;
 
 	try {
 		const supabase = getSupabase();

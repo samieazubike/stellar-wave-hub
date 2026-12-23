@@ -1,14 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
-import { z } from "zod";
 import { getAuthUser } from "@/lib/auth";
 import { getSupabase } from "@/lib/firebase";
 import { parseJsonBody } from "@/lib/validation/parse-body";
+import { createApiKeySchema } from "@/lib/validation/schemas/api-keys";
 
 export const dynamic = "force-dynamic";
-
-const createKeySchema = z.object({
-  name: z.string().trim().min(1, "Name is required").max(80, "Name must be 80 characters or fewer"),
-});
 
 export async function GET(request: Request) {
   const auth = getAuthUser(request);
@@ -33,7 +29,7 @@ export async function POST(request: Request) {
   const auth = getAuthUser(request);
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-  const parsed = await parseJsonBody(request, createKeySchema);
+  const parsed = await parseJsonBody(request, createApiKeySchema);
   if (!parsed.success) return parsed.response;
 
   const secret = randomBytes(32).toString("base64url");

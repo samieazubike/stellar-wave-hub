@@ -4,6 +4,10 @@ import { maintainerApplicationSchema, reviewMaintainerApplicationSchema } from "
 import { markNotificationsReadSchema } from "./notifications";
 import { updateReportStatusSchema } from "./reports";
 import { createTipSchema } from "./tips";
+import { createDonationSchema } from "./donations";
+import { activateJobSchema } from "./jobs";
+import { projectViewSchema } from "./project-actions";
+import { activateFeaturedProjectSchema } from "./featured";
 
 describe("createPromoCodeSchema", () => {
   it("normalizes a valid code", () => {
@@ -24,6 +28,26 @@ describe("createPromoCodeSchema", () => {
 });
 
 describe("other write-route schemas", () => {
+  it("validates donation and payment activation input", () => {
+    const txHash = "a".repeat(64);
+    expect(createDonationSchema.safeParse({ tx_hash: txHash }).success).toBe(true);
+    expect(createDonationSchema.safeParse({ tx_hash: "invalid" }).success).toBe(false);
+    expect(activateJobSchema.parse({ tx_hash: txHash }).featured).toBe(false);
+    expect(activateFeaturedProjectSchema.safeParse({
+      project_id: 1,
+      days: 30,
+    }).success).toBe(true);
+    expect(activateFeaturedProjectSchema.safeParse({
+      projectId: 1,
+      txHash,
+    }).success).toBe(true);
+  });
+
+  it("validates project view referrer hosts", () => {
+    expect(projectViewSchema.safeParse({ referrerHost: "example.com" }).success).toBe(true);
+    expect(projectViewSchema.safeParse({ referrerHost: "bad..host" }).success).toBe(false);
+  });
+
   it("validates maintainer applications and reviews", () => {
     expect(maintainerApplicationSchema.safeParse({ reason: "  " }).success).toBe(false);
     expect(maintainerApplicationSchema.safeParse({ reason: "I review DeFi weekly" }).success).toBe(true);
