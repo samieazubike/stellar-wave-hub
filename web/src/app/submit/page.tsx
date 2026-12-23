@@ -122,6 +122,12 @@ export default function SubmitPage() {
   const { user, token } = useAuth();
   const router = useRouter();
   const [error, setError] = useState("");
+  const [duplicateWarning, setDuplicateWarning] = useState<{
+    name: boolean;
+    slug: boolean;
+    account: boolean;
+    contract: boolean;
+  }>({ name: false, slug: false, account: false, contract: false });
   const {
     remainingSeconds,
     start: startRetryCountdown,
@@ -178,6 +184,36 @@ export default function SubmitPage() {
     resolver: zodResolver(submitSchema),
     defaultValues: DEFAULT_VALUES,
   });
+
+  const watchedName = form.watch("name");
+  const watchedAccount = form.watch("stellar_account_id");
+  const watchedContract = form.watch("stellar_contract_id");
+
+  useEffect(() => {
+    const name = watchedName.trim();
+    const account = watchedAccount.trim();
+    const contract = watchedContract.trim();
+    if (!name && !account && !contract) {
+      setDuplicateWarning({ name: false, slug: false, account: false, contract: false });
+      return;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const params = new URLSearchParams({ name, account, contract });
+        const response = await fetch(`/api/projects/check?${params}`, { signal: controller.signal });
+        if (response.ok) setDuplicateWarning(await response.json());
+      } catch (err) {
+        if (!(err instanceof DOMException && err.name === "AbortError")) {
+          setDuplicateWarning({ name: false, slug: false, account: false, contract: false });
+        }
+      }
+    }, 350);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [watchedName, watchedAccount, watchedContract]);
 
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reposRef = useRef<RepoDraft[]>(repos);
@@ -306,6 +342,11 @@ export default function SubmitPage() {
     clearRetryCountdown();
     setResearchError("");
     setReposError("");
+
+    if (duplicateWarning.account || duplicateWarning.contract) {
+      setError("This Stellar account or contract is already registered.");
+      return;
+    }
 
     // Validate repos — at least one valid repo required
     const validRepos = repos.filter((r) => r.url.trim() !== "");
@@ -445,6 +486,9 @@ export default function SubmitPage() {
                     <Input placeholder="My Stellar Project" {...field} />
                   </FormControl>
                   <FormMessage />
+                  {(duplicateWarning.name || duplicateWarning.slug) && (
+                    <p className="text-sm text-supernova">A project with this name or slug already exists.</p>
+                  )}
                 </FormItem>
               )}
             />
@@ -463,6 +507,9 @@ export default function SubmitPage() {
                     />
                   </FormControl>
                   <FormMessage />
+                  {duplicateWarning.account && (
+                    <p className="text-sm text-supernova">This Stellar account is already registered.</p>
+                  )}
                 </FormItem>
               )}
             />
@@ -488,6 +535,9 @@ export default function SubmitPage() {
                     </SelectContent>
                   </Select>
                   <FormMessage />
+                  {duplicateWarning.contract && (
+                    <p className="text-sm text-supernova">This contract is already registered.</p>
+                  )}
                 </FormItem>
               )}
             />
