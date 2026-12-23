@@ -20,6 +20,7 @@ export default function CountUp({
 	useEffect(() => {
 		// Check for prefers-reduced-motion
 		const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+		// eslint-disable-next-line react-hooks/set-state-in-effect
 		setPrefersReducedMotion(mediaQuery.matches);
 
 		const handleChange = (e: MediaQueryListEvent) => {
@@ -33,6 +34,7 @@ export default function CountUp({
 	useEffect(() => {
 		// If reduced motion is preferred, jump to end value immediately
 		if (prefersReducedMotion) {
+			// eslint-disable-next-line react-hooks/set-state-in-effect
 			setCount(end);
 			return;
 		}

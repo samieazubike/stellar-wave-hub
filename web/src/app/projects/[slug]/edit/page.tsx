@@ -24,7 +24,6 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { isPro } from "@/lib/pro";
 import {
   Select,
   SelectTrigger,
@@ -103,8 +102,7 @@ interface Project {
   owner_verified_at?: string | null;
   owner_verified_address?: string | null;
   is_pro?: boolean | number | null;
-  pro_until?: string | null;
-  plan?: string | null;
+  
   funding_goal_xlm?: number | null;
   funding_goal_label?: string | null;
 }

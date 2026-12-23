@@ -156,6 +156,7 @@ function ExplorePageContent() {
 	useEffect(() => {
 		try {
 			const savedView = window.localStorage.getItem(VIEW_STORAGE_KEY);
+			// eslint-disable-next-line react-hooks/set-state-in-effect
 			if (savedView === "grid" || savedView === "list") setView(savedView);
 		} catch (error) {
 			console.warn("Unable to load Explore view preference.", error);

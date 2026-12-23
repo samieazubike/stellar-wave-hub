@@ -46,8 +46,15 @@ const {from, getSupabase, getAuthUser, state} = vi.hoisted(() => {
 	return {from, getSupabase, getAuthUser, state};
 });
 
-vi.mock("@/lib/firebase", () => ({getSupabase}));
-vi.mock("@/lib/auth", () => ({getAuthUser}));
+vi.mock("@/lib/firebase", () => ({getSupabase, default: { collection: vi.fn() }}));
+vi.mock("@/lib/db", () => ({
+  projectsCol: {
+    ref: {
+      doc: vi.fn(() => ({ get: vi.fn(async () => ({ exists: true, data: () => state.project, error: null })) })),
+    },
+  },
+}));
+vi.mock("@/lib/auth", () => ({getAuthUser, hasMinRole: (role: string, min: string) => role === min || role === "admin"}));
 
 import {GET} from "./route";
 
@@ -109,7 +116,7 @@ describe("GET /api/projects/[id]/analytics", () => {
 		state.tips = 2;
 		state.ratings = 3;
 
-		const response = await request("/api/projects/7/analytics", "owner");
+		const response = await request("/api/projects/7/analytics?days=90", "owner");
 		const data = await response.json();
 
 		expect(response.status).toBe(200);

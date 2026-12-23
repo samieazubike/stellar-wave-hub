@@ -38,6 +38,22 @@ vi.mock("@/lib/active-jobs", () => ({
 	getActiveJobsByProject: vi.fn(async () => state.activeJobMetadata),
 }));
 
+vi.mock("@/lib/firebase", () => ({
+	getSupabase: () => ({
+		from: () => ({
+			select: () => ({
+				eq: () => ({
+					eq: () => Promise.resolve({ data: [], error: null }),
+				}),
+			}),
+		}),
+	}),
+}));
+
+vi.mock("@/lib/supporters", () => ({
+	getSupporterStatuses: vi.fn(async () => new Map()),
+}));
+
 import {GET} from "./route";
 
 describe("GET /api/projects/[id]", () => {

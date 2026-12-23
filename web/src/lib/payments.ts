@@ -26,7 +26,8 @@ export interface PaymentRecordInput {
 
 export async function verifyStellarPayment(
   txHash: string,
-  expectedAmountXlm: number,
+  expectedAmountXlm?: number,
+  expectedDestination?: string,
   expectedMemo?: string,
 ): Promise<VerifiedStellarPayment> {
   if (!/^[a-f0-9]{64}$/i.test(txHash)) {
