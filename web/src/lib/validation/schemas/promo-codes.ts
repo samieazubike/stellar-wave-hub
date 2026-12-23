@@ -19,3 +19,10 @@ export const createPromoCodeSchema = z.object({
 });
 
 export type CreatePromoCodeInput = z.infer<typeof createPromoCodeSchema>;
+
+export const updatePromoCodeSchema = z.object({
+  active: z.boolean().optional(),
+  percent_off: z.coerce.number().gt(0).max(100).optional(),
+  max_uses: z.preprocess(emptyToNull, z.coerce.number().int().positive().nullable().optional()),
+  expires_at: z.preprocess(emptyToNull, z.string().datetime({ offset: true }).nullable().optional()),
+}).refine((value) => Object.keys(value).length > 0, "At least one field is required");

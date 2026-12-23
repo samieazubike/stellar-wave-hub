@@ -182,6 +182,7 @@ interface PromoCode {
   uses: number;
   expires_at: string | null;
   created_at: string;
+  active: boolean;
 }
 
 interface AdminReport {
@@ -410,17 +411,21 @@ function PromoCodesTab({ token }: { token: string | null }) {
     }
   };
 
-  const deletePromo = async (id: number) => {
-    if (!window.confirm("Are you sure you want to delete this promo code?")) return;
+  const deactivatePromo = async (code: string) => {
+    if (!window.confirm("Are you sure you want to deactivate this promo code?")) return;
     try {
-      const res = await fetch(`/api/admin/promo-codes?id=${id}`, {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
+      const res = await fetch(`/api/admin/promo-codes/${encodeURIComponent(code)}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ active: false }),
       });
-      if (!res.ok) throw new Error("Failed to delete promo code");
+      if (!res.ok) throw new Error("Failed to deactivate promo code");
       qc.invalidateQueries({ queryKey: ["admin-promo-codes"] });
     } catch (err) {
-      alert(err instanceof Error ? err.message : "Error deleting code");
+      alert(err instanceof Error ? err.message : "Error deactivating code");
     }
   };
 
@@ -509,6 +514,9 @@ function PromoCodesTab({ token }: { token: string | null }) {
                     {promo.max_uses && promo.uses >= promo.max_uses && (
                       <span className="tag tag-supernova text-xs">Depleted</span>
                     )}
+                    {promo.active === false && (
+                      <span className="tag tag-supernova text-xs">Inactive</span>
+                    )}
                   </div>
                   <div className="flex items-center gap-4 text-xs text-ash">
                     <span>
@@ -523,10 +531,11 @@ function PromoCodesTab({ token }: { token: string | null }) {
                   </div>
                 </div>
                 <button
-                  onClick={() => deletePromo(promo.id)}
+                  onClick={() => deactivatePromo(promo.code)}
+                  disabled={promo.active === false}
                   className="bg-supernova/10 hover:bg-supernova/20 text-supernova border border-supernova/20 text-xs px-4 py-2 rounded-lg transition-all font-medium shrink-0"
                 >
-                  Delete
+                  {promo.active === false ? "Inactive" : "Deactivate"}
                 </button>
               </div>
             ))}
