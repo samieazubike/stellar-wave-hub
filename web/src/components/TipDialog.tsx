@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { payWithFreighter as payWithFreighterForProject } from "@/lib/tips-client";
 import { payWithFreighter } from "@/lib/payments-client";
+import { useWalletMissingDialog } from "@/components/WalletMissingDialog";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -73,6 +74,7 @@ export default function TipDialog({
   const [errorMsg, setErrorMsg] = useState("");
   const [txHash, setTxHash] = useState<string | null>(null);
   const [confirmedAmount, setConfirmedAmount] = useState<string | null>(null);
+  const walletMissing = useWalletMissingDialog();
 
   // Resolve the amount to send
   const amountXlm =
@@ -122,8 +124,12 @@ export default function TipDialog({
                 memo: buildMemo(target.slug),
               });
       } catch (err: unknown) {
-        setErrorMsg(err instanceof Error ? err.message : "Payment failed. Please try again.");
-        setStep("error");
+        if (walletMissing.handleWalletError(err, handleTip)) {
+          setStep("idle");
+        } else {
+          setErrorMsg(err instanceof Error ? err.message : "Payment failed. Please try again.");
+          setStep("error");
+        }
         return;
       }
     }
@@ -198,6 +204,7 @@ export default function TipDialog({
   return (
     <AlertDialog open={open} onOpenChange={handleClose}>
       <AlertDialogContent>
+        {walletMissing.dialog}
         {/* ── Success ─────────────────────────────────────────────────────── */}
         {step === "success" ? (
           <>

@@ -7,6 +7,7 @@ import {useAuth} from "@/context/AuthContext";
 import {buildMemo} from "@/lib/pricing";
 import {JOB_TYPE_LABELS, JOB_TYPES, type JobType} from "@/lib/jobs";
 import {payWithFreighter} from "@/lib/payments-client";
+import {useWalletMissingDialog} from "@/components/WalletMissingDialog";
 
 interface Project {
 	id: number;
@@ -53,6 +54,7 @@ const labelClass = "mb-1.5 block text-sm font-medium text-moonlight";
 
 export default function NewJobPage() {
 	const {user, token, loading: authLoading} = useAuth();
+	const walletMissing = useWalletMissingDialog();
 	const router = useRouter();
 	const [projects, setProjects] = useState<Project[]>([]);
 	const [loadingPage, setLoadingPage] = useState(true);
@@ -140,8 +142,20 @@ export default function NewJobPage() {
 		router.push(`/jobs/${jobId}`);
 	}
 
-	async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-		event.preventDefault();
+	async function payAndActivateJob(jobId: number) {
+		if (!config?.destination) throw new Error("Job payments are not configured.");
+		const txHash = await payWithFreighter({
+			amountXlm: config.priceXlm,
+			destination: config.destination,
+			network: config.network,
+			horizonUrl: config.horizonUrl,
+			memo: buildMemo("job_post", jobId),
+		});
+		setPendingTxHash(txHash);
+		await activateJob(jobId, txHash);
+	}
+
+	async function submitJob() {
 		if (!token || !config?.destination) {
 			setPageError("Job payments are not configured.");
 			return;
@@ -157,6 +171,10 @@ export default function NewJobPage() {
 		try {
 			if (pendingJobId && pendingTxHash) {
 				await activateJob(pendingJobId, pendingTxHash);
+				return;
+			}
+			if (pendingJobId) {
+				await payAndActivateJob(pendingJobId);
 				return;
 			}
 
@@ -185,21 +203,19 @@ export default function NewJobPage() {
 			const jobId = Number(created.job.id);
 			setPendingJobId(jobId);
 			setMessage("Draft saved. Confirm the payment in Freighter to publish.");
-
-			const txHash = await payWithFreighter({
-				amountXlm: config.priceXlm,
-				destination: config.destination,
-				network: config.network,
-				horizonUrl: config.horizonUrl,
-				memo: buildMemo("job_post", jobId),
-			});
-			setPendingTxHash(txHash);
-			await activateJob(jobId, txHash);
+			await payAndActivateJob(jobId);
 		} catch (error) {
-			setPageError(error instanceof Error ? error.message : "Could not post this job.");
+			if (!walletMissing.handleWalletError(error, submitJob)) {
+				setPageError(error instanceof Error ? error.message : "Could not post this job.");
+			}
 		} finally {
 			setBusy(false);
 		}
+	}
+
+	function handleSubmit(event: FormEvent<HTMLFormElement>) {
+		event.preventDefault();
+		void submitJob();
 	}
 
 	if (authLoading || (token && loadingPage)) {
@@ -236,6 +252,7 @@ export default function NewJobPage() {
 					{message}
 				</p>
 			)}
+			{walletMissing.dialog}
 
 			{projects.length === 0 && !pageError ? (
 				<section className="glass rounded-2xl p-8 text-center">

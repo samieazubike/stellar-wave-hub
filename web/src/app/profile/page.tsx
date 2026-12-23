@@ -6,6 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useAuth } from "@/context/AuthContext";
+import { FreighterMissingError } from "@/lib/freighter-errors";
+import { useWalletMissingDialog } from "@/components/WalletMissingDialog";
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import RoleBadge from "@/components/RoleBadge";
@@ -205,6 +207,7 @@ async function cropToSquare(file: File): Promise<File> {
 
 export default function ProfilePage() {
   const { user, token, refreshUser } = useAuth();
+  const walletMissing = useWalletMissingDialog();
   const [success, setSuccess] = useState("");
   const [error, setError] = useState("");
   const [walletLoading, setWalletLoading] = useState(false);
@@ -378,7 +381,7 @@ export default function ProfilePage() {
 
       const connResult = await isConnected();
       if (connResult.error || !connResult.isConnected) {
-        throw new Error("Freighter wallet not found. Please install the Freighter browser extension.");
+        throw new FreighterMissingError();
       }
 
       const accessResult = await requestAccess();
@@ -419,7 +422,9 @@ export default function ProfilePage() {
 
       await refreshUser();
     } catch (err) {
-      setWalletError(err instanceof Error ? err.message : "Wallet connection failed");
+      if (!walletMissing.handleWalletError(err, handleLinkWallet)) {
+        setWalletError(err instanceof Error ? err.message : "Wallet connection failed");
+      }
     } finally {
       setWalletLoading(false);
     }
@@ -1012,6 +1017,7 @@ export default function ProfilePage() {
           </form>
         </div>
       )}
+      {walletMissing.dialog}
     </div>
   );
 }

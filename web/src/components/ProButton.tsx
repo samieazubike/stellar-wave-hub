@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { isPro } from "@/lib/pro";
 import { payWithFreighter } from "@/lib/payments-client";
+import { useWalletMissingDialog } from "@/components/WalletMissingDialog";
 
 interface ProConfig {
   priceXlm: number;
@@ -24,6 +25,7 @@ export function ProButton({
   const { token } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const walletMissing = useWalletMissingDialog();
 
   async function purchase() {
     if (!token) return;
@@ -65,13 +67,15 @@ export function ProButton({
       }
       onActivated(data.pro_until);
     } catch (reason) {
-      const message =
-        reason instanceof Error ? reason.message : "Could not complete the Pro purchase.";
-      setError(
-        txHash && !message.includes(txHash)
-          ? `${message} Payment transaction: ${txHash}.`
-          : message,
-      );
+      if (!walletMissing.handleWalletError(reason, purchase)) {
+        const message =
+          reason instanceof Error ? reason.message : "Could not complete the Pro purchase.";
+        setError(
+          txHash && !message.includes(txHash)
+            ? `${message} Payment transaction: ${txHash}.`
+            : message,
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -96,6 +100,7 @@ export function ProButton({
           {error}
         </p>
       )}
+      {walletMissing.dialog}
     </div>
   );
 }

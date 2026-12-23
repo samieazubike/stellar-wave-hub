@@ -10,6 +10,7 @@ import {
 	TransactionBuilder,
 } from "@stellar/stellar-sdk";
 import { formatXlmAmount } from "@/lib/featured-pricing";
+import { FreighterMissingError } from "@/lib/freighter-errors";
 
 const NETWORK = process.env.NEXT_PUBLIC_CONTRACT_NETWORK === "mainnet" ? "mainnet" : "testnet";
 const networkPassphrase =
@@ -20,8 +21,6 @@ const configuredHorizonUrl =
 		? "https://horizon.stellar.org"
 		: "https://horizon-testnet.stellar.org");
 const STROOPS_PER_XLM = BigInt(10_000_000);
-const FREIGHTER_MISSING =
-	"Freighter wallet not found. Please install the Freighter browser extension.";
 const PAYMENT_REJECTED = "Payment was rejected by the user in Freighter.";
 const INSUFFICIENT_BALANCE =
 	"Insufficient XLM balance for this payment and the network fee.";
@@ -177,12 +176,12 @@ export async function payWithFreighter({
 	try {
 		freighter = await import("@stellar/freighter-api");
 	} catch {
-		throw new Error(FREIGHTER_MISSING);
+		throw new FreighterMissingError();
 	}
 
 	const connection = await freighter.isConnected();
 	if (connection.error || !connection.isConnected) {
-		throw new Error(FREIGHTER_MISSING);
+		throw new FreighterMissingError();
 	}
 
 	const access = await freighter.requestAccess();

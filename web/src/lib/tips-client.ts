@@ -15,6 +15,7 @@ import {
   Memo,
   Horizon,
 } from "@stellar/stellar-sdk";
+import { FreighterMissingError } from "@/lib/freighter-errors";
 
 const HORIZON_URL =
   process.env.NEXT_PUBLIC_STELLAR_HORIZON_URL ||
@@ -67,9 +68,7 @@ export async function payWithFreighter(
 
   const conn = await isConnected();
   if (conn.error || !conn.isConnected) {
-    throw new Error(
-      "Freighter wallet not found. Install the Freighter browser extension.",
-    );
+    throw new FreighterMissingError();
   }
 
   const access = await requestAccess();
