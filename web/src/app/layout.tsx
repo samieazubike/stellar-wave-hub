@@ -32,6 +32,14 @@ export const metadata: Metadata = {
 	metadataBase: new URL(siteUrl),
 	alternates: {
 		canonical: new URL("/", siteUrl).toString(),
+		types: {
+			"application/rss+xml": [
+				{
+					title: "Stellar Wave Hub RSS Feed",
+					url: "/feed.xml",
+				},
+			],
+		},
 	},
 	openGraph: {
 		type: "website",
