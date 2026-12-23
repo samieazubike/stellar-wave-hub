@@ -1,8 +1,59 @@
-import { Horizon } from "@stellar/stellar-sdk";
+import { Horizon, rpc, xdr } from "@stellar/stellar-sdk";
 
 const HORIZON_URL =
   process.env.STELLAR_HORIZON_URL || "https://horizon.stellar.org";
 const server = new Horizon.Server(HORIZON_URL);
+
+const NETWORK_URLS = {
+  mainnet: {
+    horizon: "https://horizon.stellar.org",
+    rpc: "https://soroban-rpc.mainnet.stellar.gateway.fm",
+  },
+  testnet: {
+    horizon: "https://horizon-testnet.stellar.org",
+    rpc: "https://soroban-testnet.stellar.org",
+  },
+} as const;
+
+export async function validateStellarIdentifiers(
+  accountId: string,
+  contractId: string,
+  network: "testnet" | "mainnet",
+) {
+  const endpoints = NETWORK_URLS[network];
+  const accountServer = new Horizon.Server(endpoints.horizon);
+  const contractServer = new rpc.Server(endpoints.rpc);
+
+  if (accountId) {
+    try {
+      await accountServer.loadAccount(accountId);
+    } catch (error: unknown) {
+      if (error && typeof error === "object" && "response" in error &&
+          (error.response as { status?: number })?.status === 404) {
+        return { accountExists: false, contractExists: true };
+      }
+      throw error;
+    }
+  }
+
+  if (contractId) {
+    try {
+      await contractServer.getContractData(
+        contractId,
+        xdr.ScVal.scvLedgerKeyContractInstance(),
+        rpc.Durability.Persistent,
+      );
+    } catch (error: unknown) {
+      if (error && typeof error === "object" && "code" in error &&
+          (error as { code?: number }).code === -32602) {
+        return { accountExists: true, contractExists: false };
+      }
+      throw error;
+    }
+  }
+
+  return { accountExists: true, contractExists: true };
+}
 
 interface PaymentRecord {
   id: string;
