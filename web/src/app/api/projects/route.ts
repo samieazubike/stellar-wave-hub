@@ -13,6 +13,7 @@ import slugify from "slugify";
 import {getSupabase} from "@/lib/firebase";
 import {checkRateLimit, getClientIp, rateLimitExceededResponse} from "@/lib/rate-limit";
 import {getActiveJobsByProject} from "@/lib/active-jobs";
+import {validateStellarIdentifiers} from "@/lib/stellarService";
 export const dynamic = "force-dynamic";
 
 // Rate limit: 5 project submissions per hour per user (falls back to IP when anonymous)
@@ -259,6 +260,22 @@ export async function POST(request: Request) {
 	try {
 		const normalizedAccount = stellar_account_id?.trim() || "";
 		const normalizedContract = stellar_contract_id?.trim() || "";
+		try {
+			const identifiers = await validateStellarIdentifiers(
+				normalizedAccount,
+				normalizedContract,
+				stellar_network,
+			);
+			if (!identifiers.accountExists) {
+				return Response.json({error: "The Stellar account was not found on the selected network"}, {status: 400});
+			}
+			if (!identifiers.contractExists) {
+				return Response.json({error: "The Stellar contract was not found on the selected network"}, {status: 400});
+			}
+		} catch (error) {
+			console.error("Stellar identifier validation error:", error);
+			return Response.json({error: "Unable to verify the Stellar account or contract right now"}, {status: 503});
+		}
 		const exactDuplicateQueries = [
 			normalizedAccount
 				? projectsCol.ref.where("stellar_account_id", "==", normalizedAccount).limit(1).get()
