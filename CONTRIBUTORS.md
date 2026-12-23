@@ -536,6 +536,17 @@ Replace `YOUR_GITHUB_USERNAME`, `Your Name`, `YOUR_X_HANDLE`, and the role/proje
       <br />
       <sub>Researcher — Invoice Liquidity Network</sub>
     </td>
+    <td align="center">
+      <a href="https://github.com/Halimatyemisi">
+        <img src="https://github.com/Halimatyemisi.png" width="80" alt="Halimatyemisi" style="border-radius:50%" />
+        <br />
+        <sub><b>Halimatyemisi</b></sub>
+      </a>
+      <br />
+      <a href="https://github.com/Halimatyemisi"><img src="https://img.shields.io/badge/-GitHub-181717?logo=github&logoColor=white&style=flat-square" alt="GitHub" /></a>
+      <br />
+      <sub>Researcher — Stellar Wave Hub</sub>
+    </td>
     <!-- Add your <td> above this line -->
   </tr>
 </table>
