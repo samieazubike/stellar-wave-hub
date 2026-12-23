@@ -1,12 +1,8 @@
 import {usersCol} from "@/lib/db";
 import {getSupabase} from "@/lib/firebase";
-import {getAuthUser, VALID_CATEGORIES} from "@/lib/auth";
+import {getAuthUser} from "@/lib/auth";
 import {parseJsonBody} from "@/lib/validation/parse-body";
-import {z} from "zod";
-
-const assignCategoriesSchema = z.object({
-	categories: z.array(z.enum(VALID_CATEGORIES)).max(VALID_CATEGORIES.length),
-});
+import {assignCategoriesSchema} from "@/lib/validation/schemas/users";
 export const dynamic = "force-dynamic";
 
 export async function GET(

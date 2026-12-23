@@ -31,6 +31,10 @@ vi.mock("@/context/CompareContext", () => ({
 	}),
 }));
 
+vi.mock("./BookmarkButton", () => ({
+	default: () => <button type="button">Bookmark</button>,
+}));
+
 const project = {
 	id: 1,
 	name: "Project",
@@ -70,5 +74,35 @@ describe("ProjectCard hiring badge", () => {
 		);
 
 		expect(html).not.toContain(">Hiring</a>");
+	});
+});
+
+describe("ProjectCard featured badge", () => {
+	it("shows the badge for an active spotlight", () => {
+		const html = renderToStaticMarkup(
+			<ProjectCard
+				project={{
+					...project,
+					featured: 1,
+					featured_expires_at: "2099-01-01T00:00:00.000Z",
+				}}
+			/>,
+		);
+
+		expect(html).toContain("Featured");
+	});
+
+	it("does not show the badge after the spotlight expires", () => {
+		const html = renderToStaticMarkup(
+			<ProjectCard
+				project={{
+					...project,
+					featured: 1,
+					featured_expires_at: "2000-01-01T00:00:00.000Z",
+				}}
+			/>,
+		);
+
+		expect(html).not.toContain("Featured");
 	});
 });

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { FreighterMissingError } from "@/lib/freighter-errors";
+import { useWalletMissingDialog } from "@/components/WalletMissingDialog";
 
 export type VerifiedProject = {
   owner_verified_at: string | null;
@@ -17,6 +19,7 @@ export default function VerifyOwnership({ projectId, account, token, verified, d
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const walletMissing = useWalletMissingDialog();
 
   async function verify() {
     if (busy || disabled) return;
@@ -26,7 +29,7 @@ export default function VerifyOwnership({ projectId, account, token, verified, d
       const { isConnected, requestAccess, signTransaction } = await import("@stellar/freighter-api");
       const connection = await isConnected();
       if (connection.error || !connection.isConnected) {
-        throw new Error("Install the Freighter browser extension to verify ownership.");
+        throw new FreighterMissingError();
       }
       const access = await requestAccess();
       if (access.error) throw new Error(access.error.message || "Wallet access denied.");
@@ -51,14 +54,19 @@ export default function VerifyOwnership({ projectId, account, token, verified, d
         method: "POST", headers,
         body: JSON.stringify({ publicKey: account, signedXdr: signed.signedTxXdr }),
       });
-      const result = await response.json();
+      const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || "Ownership verification failed.");
+      if (!result.project?.owner_verified_at || !result.project?.owner_verified_address) {
+        throw new Error("Ownership verification did not complete. Please try again.");
+      }
       onVerified({
         owner_verified_at: result.project.owner_verified_at,
         owner_verified_address: result.project.owner_verified_address,
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Ownership verification failed. Please try again.");
+      if (!walletMissing.handleWalletError(err, verify)) {
+        setError(err instanceof Error ? err.message : "Ownership verification failed. Please try again.");
+      }
     } finally {
       setBusy(false);
     }
@@ -75,7 +83,16 @@ export default function VerifyOwnership({ projectId, account, token, verified, d
         className="btn-nova !py-2 !px-4 disabled:opacity-50">
         {busy ? "Verifying..." : verified ? "Ownership verified" : "Verify ownership"}
       </button>
-      {error && <p role="alert" className="text-sm text-supernova">{error}</p>}
+      {error && (
+        <div role="alert" className="space-y-1">
+          <p className="text-sm text-supernova">{error}</p>
+          <button type="button" onClick={verify} disabled={busy || disabled || !account || verified}
+            className="text-xs text-ash underline disabled:opacity-50">
+            Try again
+          </button>
+        </div>
+      )}
+      {walletMissing.dialog}
     </div>
   );
 }

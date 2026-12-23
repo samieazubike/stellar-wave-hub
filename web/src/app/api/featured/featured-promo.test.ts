@@ -358,4 +358,45 @@ describe("POST /api/featured/activate with promo codes", () => {
       promo_code: null,
     });
   });
+
+  it("verifies and redeems the new featured activation request", async () => {
+    state.project!.featured_until = "2099-01-01T00:00:00.000Z";
+    const response = await activatePOST(
+      activateRequest({ projectId: 1, txHash: TX_HASH }),
+    );
+    const body = await response.json();
+
+    expect(response.status).toBe(200);
+    expect(verifyStellarPayment).toHaveBeenCalledWith(TX_HASH, 50, "feat:1");
+    expect(recordPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tx_hash: TX_HASH,
+        product: "spotlight",
+        project_id: 1,
+        duration_days: 30,
+      }),
+      { projectName: "Test project" },
+    );
+    expect(new Date(body.expires_at).toISOString()).toBe(
+      new Date(new Date("2099-01-01T00:00:00.000Z").getTime() + 30 * 86400 * 1000)
+        .toISOString(),
+    );
+    expect(state.projectUpdate).toMatchObject({
+      featured: 1,
+      featured_until: body.expires_at,
+      featured_expires_at: body.expires_at,
+      featured_tx_hash: TX_HASH,
+    });
+  });
+
+  it("rejects a transaction that has already been redeemed", async () => {
+    vi.mocked(recordPayment).mockRejectedValueOnce({ code: "23505" });
+
+    const response = await activatePOST(
+      activateRequest({ projectId: 1, txHash: TX_HASH }),
+    );
+
+    expect(response.status).toBe(409);
+    expect(state.projectUpdate).toBeNull();
+  });
 });

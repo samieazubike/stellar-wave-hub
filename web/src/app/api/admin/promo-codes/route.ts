@@ -62,6 +62,8 @@ export async function POST(request: Request) {
         max_uses: parsedMaxUses,
         uses: 0,
         expires_at: parsedExpiresAt,
+        active: true,
+        created_by: auth.userId,
       })
       .select()
       .single();

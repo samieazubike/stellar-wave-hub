@@ -13,27 +13,32 @@ export default function CountUp({
 	duration = 2000,
 	className = "",
 }: CountUpProps) {
-	const [count, setCount] = useState(0);
-	const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+	const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+		() => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+	);
+	const [count, setCount] = useState(() =>
+		typeof window !== "undefined" &&
+		window.matchMedia("(prefers-reduced-motion: reduce)").matches
+			? end
+			: 0,
+	);
 	const animationRef = useRef<number | null>(null);
 
 	useEffect(() => {
 		// Check for prefers-reduced-motion
 		const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
-		setPrefersReducedMotion(mediaQuery.matches);
-
 		const handleChange = (e: MediaQueryListEvent) => {
 			setPrefersReducedMotion(e.matches);
+			if (e.matches) setCount(end);
 		};
 
 		mediaQuery.addEventListener("change", handleChange);
 		return () => mediaQuery.removeEventListener("change", handleChange);
-	}, []);
+	}, [end]);
 
 	useEffect(() => {
 		// If reduced motion is preferred, jump to end value immediately
 		if (prefersReducedMotion) {
-			setCount(end);
 			return;
 		}
 

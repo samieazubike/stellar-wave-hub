@@ -1,5 +1,6 @@
 import { requireCurrentAdmin } from "@/lib/admin-user-auth";
 import { getSupabase } from "@/lib/firebase";
+import { parseJsonBody } from "@/lib/validation/parse-body";
 import { changeUserRoleSchema } from "@/lib/validation/schemas/admin-users";
 export const dynamic = "force-dynamic";
 
@@ -9,10 +10,8 @@ export async function PUT(request: Request, context: { params: Promise<{ id: str
     if (!actor) return Response.json({ error: "Forbidden" }, { status: 403 });
     const { id } = await context.params;
     if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) return Response.json({ error: "Invalid user ID" }, { status: 400 });
-    let payload: unknown;
-    try { payload = await request.json(); } catch { return Response.json({ error: "Invalid JSON" }, { status: 400 }); }
-    const parsed = changeUserRoleSchema.safeParse(payload);
-    if (!parsed.success) return Response.json({ error: "Invalid role" }, { status: 400 });
+    const parsed = await parseJsonBody(request, changeUserRoleSchema);
+    if (!parsed.success) return parsed.response;
     const targetId = Number(id);
     // Self-demotion is refused up front; the DB function also repeats the last-admin guard under lock.
     if (targetId === actor.userId && parsed.data.role !== "admin") {

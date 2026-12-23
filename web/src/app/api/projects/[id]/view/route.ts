@@ -1,5 +1,7 @@
 import {projectsCol} from "@/lib/db";
 import {getSupabase} from "@/lib/firebase";
+import {parseJsonBody} from "@/lib/validation/parse-body";
+import {projectViewSchema} from "@/lib/validation/schemas/project-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -17,26 +19,9 @@ export async function POST(
 		return Response.json({error: "Invalid project ID"}, {status: 400});
 	}
 
-	let body: unknown;
-	try {
-		body = await request.json();
-	} catch {
-		return Response.json({error: "Invalid request body"}, {status: 400});
-	}
-
-	const referrerHost =
-		body && typeof body === "object" && "referrerHost" in body
-			? body.referrerHost
-			: null;
-	if (
-		typeof referrerHost !== "string" ||
-		referrerHost.length > 253 ||
-		(referrerHost !== "direct" &&
-			(!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?$/.test(referrerHost) ||
-				referrerHost.includes("..")))
-	) {
-		return Response.json({error: "Invalid referrer host"}, {status: 400});
-	}
+	const parsed = await parseJsonBody(request, projectViewSchema);
+	if (!parsed.success) return parsed.response;
+	const {referrerHost} = parsed.data;
 
 	try {
 		const project = await projectsCol.ref.doc(String(projectId)).get();

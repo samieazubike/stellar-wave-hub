@@ -102,7 +102,9 @@ export async function GET() {
       const bPriority = b.is_priority ? 1 : 0;
       if (bPriority !== aPriority) return bPriority - aPriority;
       // Within the same tier sort by created_at descending
-      return (b.created_at as string) > (a.created_at as string) ? 1 : -1;
+      if ((b.created_at as string) > (a.created_at as string)) return 1;
+      if ((b.created_at as string) < (a.created_at as string)) return -1;
+      return 0;
     });
     const paid = await listFastTrackProjects();
     const paidById = new Map<number, { priority: number; order_index: number }>();

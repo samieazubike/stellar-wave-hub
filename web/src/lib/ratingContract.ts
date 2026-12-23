@@ -10,6 +10,7 @@ import {
   Keypair,
   xdr,
 } from "@stellar/stellar-sdk";
+import { FreighterMissingError } from "@/lib/freighter-errors";
 
 const CONTRACT_ID = process.env.NEXT_PUBLIC_CONTRACT_ID;
 const NETWORK = process.env.NEXT_PUBLIC_CONTRACT_NETWORK || "testnet";
@@ -96,7 +97,7 @@ async function adminWrite(
 
   const conn = await isConnected();
   if (conn.error || !conn.isConnected)
-    throw new Error("Freighter wallet not found. Install the extension.");
+    throw new FreighterMissingError();
 
   const access = await requestAccess();
   if (access.error) throw new Error(access.error.message || "Wallet access denied");
@@ -341,7 +342,7 @@ export async function rateProjectOnChain(
 
   const conn = await isConnected();
   if (conn.error || !conn.isConnected)
-    throw new Error("Freighter wallet not found. Install the extension.");
+    throw new FreighterMissingError();
 
   const access = await requestAccess();
   if (access.error) throw new Error(access.error.message || "Wallet access denied");

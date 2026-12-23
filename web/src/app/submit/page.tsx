@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -78,6 +78,46 @@ const submitSchema = z.object({
 
 type SubmitValues = z.infer<typeof submitSchema>;
 
+type RepoDraft = { label: string; url: string };
+
+type SubmitDraft = {
+  values: SubmitValues;
+  repos: RepoDraft[];
+  savedAt: number;
+};
+
+const DRAFT_STORAGE_KEY = "swh_submit_project_draft";
+const DRAFT_SAVE_DELAY_MS = 1500;
+
+const DEFAULT_VALUES: SubmitValues = {
+  name: "",
+  description: "",
+  category: "",
+  stellar_account_id: "",
+  stellar_contract_id: "",
+  stellar_network: "mainnet",
+  tags: "",
+  website_url: "",
+  logo_url: "",
+};
+
+function hasDraftContent(draft: {
+  values: SubmitValues;
+  repos: RepoDraft[];
+}): boolean {
+  const hasField = (
+    Object.keys(DEFAULT_VALUES) as (keyof SubmitValues)[]
+  ).some((key) => {
+    const value = draft.values[key];
+    if (value === undefined) return false;
+    return value !== DEFAULT_VALUES[key] && String(value).trim() !== "";
+  });
+  const hasRepo = draft.repos.some(
+    (repo) => repo.label.trim() !== "" || repo.url.trim() !== "",
+  );
+  return hasField || hasRepo;
+}
+
 export default function SubmitPage() {
   const { user, token } = useAuth();
   const router = useRouter();
@@ -132,20 +172,134 @@ export default function SubmitPage() {
     setResearchPreviews((prev) => prev.filter((_, i) => i !== index));
   }, []);
 
+  const [pendingDraft, setPendingDraft] = useState<SubmitDraft | null>(null);
+
   const form = useForm<SubmitValues>({
     resolver: zodResolver(submitSchema),
-    defaultValues: {
-      name: "",
-      description: "",
-      category: "",
-      stellar_account_id: "",
-      stellar_contract_id: "",
-      stellar_network: "mainnet",
-      tags: "",
-      website_url: "",
-      logo_url: "",
-    },
+    defaultValues: DEFAULT_VALUES,
   });
+
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const reposRef = useRef<RepoDraft[]>(repos);
+
+  const clearDraftTimer = useCallback(() => {
+    if (draftTimerRef.current) {
+      clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+  }, []);
+
+  const saveDraftNow = useCallback(() => {
+    const draft: SubmitDraft = {
+      values: form.getValues(),
+      repos: reposRef.current,
+      savedAt: Date.now(),
+    };
+    try {
+      if (hasDraftContent(draft)) {
+        window.localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+      } else {
+        window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore storage errors (private mode, quota, etc.)
+    }
+  }, [form]);
+
+  const scheduleDraftSave = useCallback(() => {
+    clearDraftTimer();
+    draftTimerRef.current = setTimeout(saveDraftNow, DRAFT_SAVE_DELAY_MS);
+  }, [clearDraftTimer, saveDraftNow]);
+
+  const clearSavedDraft = useCallback(() => {
+    clearDraftTimer();
+    try {
+      window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [clearDraftTimer]);
+
+  const restoreDraft = useCallback(() => {
+    if (!pendingDraft) return;
+    const values = { ...DEFAULT_VALUES, ...pendingDraft.values };
+    const restoredRepos =
+      Array.isArray(pendingDraft.repos) && pendingDraft.repos.length > 0
+        ? pendingDraft.repos.map((repo) => ({
+            label: repo?.label ?? "",
+            url: repo?.url ?? "",
+          }))
+        : [{ label: "", url: "" }];
+    form.reset(values);
+    setRepos(restoredRepos);
+    reposRef.current = restoredRepos;
+    setPendingDraft(null);
+  }, [form, pendingDraft]);
+
+  const discardDraft = useCallback(() => {
+    clearSavedDraft();
+    setPendingDraft(null);
+  }, [clearSavedDraft]);
+
+  // Offer to restore any saved draft when the page loads.
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Partial<SubmitDraft> | null;
+      if (!parsed || typeof parsed !== "object" || !parsed.values) return;
+      const draft: SubmitDraft = {
+        values: { ...DEFAULT_VALUES, ...parsed.values },
+        repos: Array.isArray(parsed.repos) ? parsed.repos : [],
+        savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : 0,
+      };
+      if (!hasDraftContent(draft)) return;
+      setPendingDraft(draft);
+    } catch {
+      // Ignore malformed or unavailable storage
+    }
+  }, []);
+
+  // Debounced autosave while the user edits the form.
+  useEffect(() => {
+    if (pendingDraft) return;
+    const subscription = form.watch(() => {
+      scheduleDraftSave();
+    });
+    return () => {
+      subscription.unsubscribe();
+    };
+  }, [form, pendingDraft, scheduleDraftSave]);
+
+  // Debounced autosave when the repos list changes.
+  useEffect(() => {
+    reposRef.current = repos;
+    if (pendingDraft) return;
+    scheduleDraftSave();
+  }, [repos, pendingDraft, scheduleDraftSave]);
+
+  // Flush any pending save before the page is refreshed or closed.
+  useEffect(() => {
+    const flush = () => {
+      if (draftTimerRef.current) {
+        clearDraftTimer();
+        saveDraftNow();
+      }
+    };
+    const handleVisibility = () => {
+      if (document.visibilityState === "hidden") flush();
+    };
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [clearDraftTimer, saveDraftNow]);
+
+  useEffect(() => clearDraftTimer, [clearDraftTimer]);
 
   const onSubmit = async (values: SubmitValues) => {
     setError("");
@@ -198,6 +352,8 @@ export default function SubmitPage() {
         },
         body: JSON.stringify(payload),
       });
+      // Submission succeeded — the saved draft is no longer needed.
+      clearSavedDraft();
       router.push("/my-projects");
     } catch (err) {
       if (isApiFetchError(err) && err.status === 429) {
@@ -249,6 +405,32 @@ export default function SubmitPage() {
               className="rounded-xl border border-solar/20 bg-solar/10 px-4 py-3 text-sm text-solar-bright"
             >
               Too many attempts. Try again in {remainingSeconds}s.
+            </div>
+          )}
+          {pendingDraft && (
+            <div
+              role="status"
+              className="rounded-xl border border-nova/30 bg-nova/10 px-4 py-3 text-sm text-starlight flex flex-col sm:flex-row sm:items-center gap-3"
+            >
+              <p className="flex-1">
+                Restore draft? We found a saved draft from your last visit.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={restoreDraft}
+                  className="btn-nova !py-1.5 !px-4 text-sm"
+                >
+                  Restore draft
+                </button>
+                <button
+                  type="button"
+                  onClick={discardDraft}
+                  className="btn-ghost !py-1.5 !px-4 text-sm"
+                >
+                  Discard
+                </button>
+              </div>
             </div>
           )}
 

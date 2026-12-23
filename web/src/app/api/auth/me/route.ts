@@ -2,11 +2,23 @@ import { usersCol } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { parseJsonBody } from "@/lib/validation/parse-body";
 import { updateProfileSchema } from "@/lib/validation/schemas/auth";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/rate-limit";
 export const dynamic = "force-dynamic";
+
+const PROFILE_READ_RATE_LIMIT = { limit: 60, windowMs: 60_000 };
+const PROFILE_WRITE_RATE_LIMIT = { limit: 20, windowMs: 60_000 };
 
 export async function GET(request: Request) {
   const auth = getAuthUser(request);
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
+
+  const rateLimit = checkRateLimit(
+    `auth:me:read:user:${auth.userId}`,
+    PROFILE_READ_RATE_LIMIT,
+  );
+  if (!rateLimit.allowed) {
+    return rateLimitExceededResponse(rateLimit.retryAfterSeconds);
+  }
 
   const doc = await usersCol.ref.doc(String(auth.userId)).get();
   if (!doc.exists) return Response.json({ error: "User not found" }, { status: 404 });
@@ -34,6 +46,14 @@ export async function GET(request: Request) {
 export async function PUT(request: Request) {
   const auth = getAuthUser(request);
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
+
+  const rateLimit = checkRateLimit(
+    `auth:me:write:user:${auth.userId}`,
+    PROFILE_WRITE_RATE_LIMIT,
+  );
+  if (!rateLimit.allowed) {
+    return rateLimitExceededResponse(rateLimit.retryAfterSeconds);
+  }
 
   const parsed = await parseJsonBody(request, updateProfileSchema);
   if (!parsed.success) return parsed.response;

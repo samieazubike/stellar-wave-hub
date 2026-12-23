@@ -18,6 +18,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { isApiFetchError } from "@/lib/api-fetch";
 import { useRetryCountdown } from "@/lib/use-retry-countdown";
+import { useWalletMissingDialog } from "@/components/WalletMissingDialog";
 
 const loginSchema = z.object({
   email: z.string().email("Please enter a valid email address"),
@@ -28,6 +29,7 @@ type LoginValues = z.infer<typeof loginSchema>;
 
 export default function LoginPage() {
   const { login, connectWallet } = useAuth();
+  const walletMissing = useWalletMissingDialog();
   const router = useRouter();
   const [error, setError] = useState("");
   const [walletLoading, setWalletLoading] = useState(false);
@@ -64,7 +66,9 @@ export default function LoginPage() {
       await connectWallet();
       router.push("/explore");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Wallet connection failed");
+      if (!walletMissing.handleWalletError(err, handleWallet)) {
+        setError(err instanceof Error ? err.message : "Wallet connection failed");
+      }
     }
     setWalletLoading(false);
   };
@@ -176,6 +180,7 @@ export default function LoginPage() {
           </Form>
         </div>
       </div>
+      {walletMissing.dialog}
     </div>
   );
 }

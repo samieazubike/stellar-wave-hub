@@ -7,6 +7,7 @@ import {PayFallback} from "@/components/PayFallback";
 import {ProButton} from "@/components/ProButton";
 import ProBadge from "@/components/ProBadge";
 import {payWithFreighter} from "@/lib/payments-client";
+import {useWalletMissingDialog} from "@/components/WalletMissingDialog";
 import {
 	FREE_RESEARCH_IMAGE_LIMIT,
 	PRO_RESEARCH_IMAGE_LIMIT,
@@ -140,6 +141,7 @@ function UpgradeToProCard({
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
 	const [message, setMessage] = useState("");
+	const walletMissing = useWalletMissingDialog();
 
 	const activeProjectId =
 		eligibleProjects.some((p) => p.id === selectedProjectId)
@@ -266,11 +268,13 @@ function UpgradeToProCard({
 				memo: "pro",
 			});
 		} catch (reason: unknown) {
-			setError(
-				reason instanceof Error
-					? reason.message
-					: "Could not send Pro payment.",
-			);
+			if (!walletMissing.handleWalletError(reason, handlePay)) {
+				setError(
+					reason instanceof Error
+						? reason.message
+						: "Could not send Pro payment.",
+				);
+			}
 			setBusy(false);
 			return;
 		}
@@ -410,6 +414,7 @@ function UpgradeToProCard({
 					)}
 				</div>
 			</div>
+			{walletMissing.dialog}
 		</section>
 	);
 }

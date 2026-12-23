@@ -150,19 +150,17 @@ function ExplorePageContent() {
 		pages: 0,
 	});
 	const [loading, setLoading] = useState(true);
-	const [view, setView] = useState<ProjectView>("grid");
-	const [viewPreferenceLoaded, setViewPreferenceLoaded] = useState(false);
-
-	useEffect(() => {
+	const [view, setView] = useState<ProjectView>(() => {
+		if (typeof window === "undefined") return "grid";
 		try {
 			const savedView = window.localStorage.getItem(VIEW_STORAGE_KEY);
-			if (savedView === "grid" || savedView === "list") setView(savedView);
+			return savedView === "grid" || savedView === "list" ? savedView : "grid";
 		} catch (error) {
 			console.warn("Unable to load Explore view preference.", error);
-		} finally {
-			setViewPreferenceLoaded(true);
+			return "grid";
 		}
-	}, []);
+	});
+	const [viewPreferenceLoaded] = useState(true);
 
 	useEffect(() => {
 		if (!viewPreferenceLoaded) return;

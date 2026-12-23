@@ -112,6 +112,7 @@ async function listProjects(
     "@/lib/public-project-cache": { publicProjectCacheHeaders: {} },
     "@/lib/notifications": {},
     "@/lib/rate-limit": {},
+    "@/lib/pro": { FREE_RESEARCH_IMAGE_LIMIT: 3, PRO_RESEARCH_IMAGE_LIMIT: 10, isPro: () => false },
     slugify: () => { throw new Error("POST must not execute"); },
     "@/lib/firebase": {
       getSupabase: () => ({
@@ -129,8 +130,8 @@ async function listProjects(
 
 function renderHome(newProjects, loading = false) {
   // Positional useState mocks, in declaration order in app/page.tsx:
-  // spotlights, trending, trendingFallback, newThisWeek, featured, loading.
-  const states = [[], [], false, newProjects, [], loading];
+  // spotlights, trending, trendingFallback, newThisWeek, featured, loading, stats.
+  const states = [[], [], false, newProjects, [], loading, { projects: 0, reviews: 0, contributors: 0 }];
   const effects = [];
   const requests = [];
   let stateIndex = 0;
@@ -143,6 +144,7 @@ function renderHome(newProjects, loading = false) {
     "react/jsx-runtime": jsxRuntime,
     "next/link": ({ children, href }) => React.createElement("a", { href }, children),
     "@/components/FeaturedCarousel": () => null,
+    "@/components/CountUp": () => null,
     "@/components/ProjectCard": ({ project: item, badge }) =>
       React.createElement("article", { "data-project-id": item.numericId }, `${badge.label}: ${item.name}`),
   }, {

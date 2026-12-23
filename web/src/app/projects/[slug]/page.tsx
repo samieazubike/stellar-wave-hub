@@ -8,8 +8,10 @@ import VerifiedOnChainBadge from "@/components/VerifiedOnChainBadge";
 import EmbedSnippet from "@/components/EmbedSnippet";
 import Avatar from "@/components/Avatar";
 import VerifiedBadge from "@/components/VerifiedBadge";
+import VerifyOwnership from "@/components/VerifyOwnership";
 import ProBadge from "@/components/ProBadge";
 import SupporterBadge from "@/components/SupporterBadge";
+import FeaturedBadge from "@/components/FeaturedBadge";
 import BookmarkButton from "@/components/BookmarkButton";
 import CopyButton from "@/components/CopyButton";
 import ShareButtons from "@/components/ShareButtons";
@@ -25,6 +27,7 @@ import {
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import TipDialog from "@/components/TipDialog";
+import {useWalletMissingDialog} from "@/components/WalletMissingDialog";
 import Link from "next/link";
 import {apiFetch, isApiFetchError} from "@/lib/api-fetch";
 import {useRetryCountdown} from "@/lib/use-retry-countdown";
@@ -58,6 +61,7 @@ interface Project {
 	category: string;
 	status: string;
 	featured: number;
+	featured_expires_at?: string | null;
 	stellar_account_id?: string;
 	stellar_contract_id?: string;
 	stellar_network?: string;
@@ -70,6 +74,7 @@ interface Project {
 	logo_url?: string;
 	banner_url?: string | null;
 	owner_verified_at?: string | null;
+	owner_verified_address?: string | null;
 	is_pro?: boolean | number | null;
 	pro_until?: string | null;
 	plan?: string | null;
@@ -92,6 +97,7 @@ interface Rating {
 	username: string;
 	avatar_url?: string | null;
 	user_id: number;
+	stellar_address?: string | null;
 	created_at: string;
 	helpful_count?: number;
 	has_voted?: boolean;
@@ -172,6 +178,7 @@ interface SimilarProject {
 	category: string;
 	status: string;
 	featured: number;
+	featured_expires_at?: string | null;
 	tags?: string;
 	avg_rating?: number;
 	rating_count?: number;
@@ -180,6 +187,7 @@ interface SimilarProject {
 	stellar_contract_id?: string;
 	created_at?: string;
 	owner_verified_at?: string | null;
+	owner_verified_address?: string | null;
 	stellar_account_id?: string | null;
 }
 
@@ -393,6 +401,7 @@ export default function ProjectDetailPage({
 }) {
 	const {slug} = use(params);
 	const {user, token} = useAuth();
+	const walletMissing = useWalletMissingDialog();
 	const {record: recordRecentlyViewed} = useRecentlyViewed();
 	const [project, setProject] = useState<Project | null>(null);
 	const [ratings, setRatings] = useState<Rating[]>([]);
@@ -417,6 +426,7 @@ export default function ProjectDetailPage({
 
 	// Tip dialog
 	const [tipOpen, setTipOpen] = useState(false);
+	const [reviewTipTarget, setReviewTipTarget] = useState<Rating | null>(null);
 
 	// On-chain state
 	const [contractRatingFee, setContractRatingFee] = useState<bigint | null>(null);
@@ -922,7 +932,7 @@ export default function ProjectDetailPage({
 		} catch (err) {
 			if (isApiFetchError(err) && err.status === 429) {
 				startRetryCountdown(err.retryAfterSeconds ?? 1);
-			} else {
+			} else if (!walletMissing.handleWalletError(err, performRating)) {
 				setRatingMsg(err instanceof Error ? err.message : "Failed to submit");
 			}
 		}
@@ -1111,11 +1121,10 @@ export default function ProjectDetailPage({
 							<h1 className="font-display font-bold text-3xl sm:text-4xl text-starlight">
 								{project.name}
 							</h1>
-							{project.featured === 1 && (
-								<span className="featured-badge tag tag-solar">
-									Featured
-								</span>
-							)}
+							<FeaturedBadge
+								featured={project.featured}
+								featuredExpiresAt={project.featured_expires_at}
+							/>
 							{project.has_active_jobs && project.active_job_url && (
 								<a
 									href={project.active_job_url}
@@ -1145,7 +1154,7 @@ export default function ProjectDetailPage({
 							)}
 							<VerifiedBadge
 								verifiedAt={project.owner_verified_at}
-								account={project.stellar_account_id}
+								account={project.owner_verified_address ?? project.stellar_account_id}
 							/>
 						</div>
 						<div className="flex items-center gap-3 mt-2 text-sm text-ash">
@@ -1157,6 +1166,27 @@ export default function ProjectDetailPage({
 								{project.category}
 							</span>
 						</div>
+						{isOwner && project.stellar_account_id && (
+							<div className="mt-3">
+								<VerifyOwnership
+									projectId={project.id}
+									stellarAccountId={project.stellar_account_id}
+									verifiedAt={project.owner_verified_at}
+									verifiedAddress={project.owner_verified_address}
+									onVerified={(verifiedAt, verifiedAddress) => {
+										setProject((prev) =>
+											prev
+												? {
+														...prev,
+														owner_verified_at: verifiedAt,
+														owner_verified_address: verifiedAddress,
+													}
+												: prev,
+										);
+									}}
+								/>
+							</div>
+						)}
 					</div>
 				</div>
 
@@ -2257,6 +2287,16 @@ export default function ProjectDetailPage({
 													</button>
 												)
 											)}
+											{rating.stellar_address && token && (
+												<button
+													type="button"
+													onClick={() => setReviewTipTarget(rating)}
+													className="inline-flex items-center gap-1 text-solar-bright hover:text-solar transition-colors"
+													aria-label={`Tip reviewer ${rating.username}`}
+												>
+													Tip reviewer
+												</button>
+											)}
 										</div>
 										{editingReplyRatingId === rating.id ? (
 											<div className="mt-4 ml-6 space-y-2 border-l-2 border-nova/30 pl-4">
@@ -2625,7 +2665,8 @@ export default function ProjectDetailPage({
 				<TipDialog
 					open={tipOpen}
 					onOpenChange={setTipOpen}
-					project={{
+					target={{
+						kind: "project",
 						id: project.id,
 						name: project.name,
 						slug: project.slug,
@@ -2646,6 +2687,22 @@ export default function ProjectDetailPage({
 					}}
 				/>
 			)}
+			{reviewTipTarget?.stellar_address && token && (
+				<TipDialog
+					open={Boolean(reviewTipTarget)}
+					onOpenChange={(open) => {
+						if (!open) setReviewTipTarget(null);
+					}}
+					target={{
+						kind: "reviewer",
+						id: reviewTipTarget.id,
+						username: reviewTipTarget.username,
+						stellar_address: reviewTipTarget.stellar_address,
+					}}
+					token={token}
+				/>
+			)}
+			{walletMissing.dialog}
 		</div>
 	);
 }

@@ -1,22 +1,16 @@
 import { getSupabase } from "@/lib/firebase";
 import { verifyStellarPayment } from "@/lib/payments";
+import { parseJsonBody } from "@/lib/validation/parse-body";
+import { createDonationSchema } from "@/lib/validation/schemas/donations";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  let body: unknown;
-  try { body = await request.json(); } catch {
-    return Response.json({ error: "Invalid request body" }, { status: 400 });
-  }
-  const record = body && typeof body === "object" ? body as Record<string, unknown> : {};
-  const txHash = record.tx_hash;
-  const message = record.message ?? "";
-  if (typeof txHash !== "string" || !/^[a-f0-9]{64}$/i.test(txHash)) {
-    return Response.json({ error: "A valid Stellar transaction hash is required" }, { status: 400 });
-  }
-  if (typeof message !== "string" || message.trim().length > 500) {
-    return Response.json({ error: "Message must be 500 characters or fewer" }, { status: 400 });
-  }
+  const parsed = await parseJsonBody(request, createDonationSchema);
+  if (!parsed.success) return parsed.response;
+  const { tx_hash: txHash, message: rawMessage } = parsed.data;
+  const message = rawMessage ?? "";
+
   const destination = process.env.NEXT_PUBLIC_DONATION_DESTINATION;
   if (!destination) {
     return Response.json({ error: "Donations are not configured" }, { status: 503 });
@@ -24,7 +18,7 @@ export async function POST(request: Request) {
   let payment;
   try {
     // The amount comes exclusively from the successful Horizon payment operation.
-    payment = await verifyStellarPayment(txHash, undefined, destination);
+    payment = await verifyStellarPayment(txHash, undefined, undefined, destination);
   } catch (error) {
     console.error("Verify donation error:", error);
     return Response.json({ error: "Stellar payment could not be verified" }, { status: 400 });

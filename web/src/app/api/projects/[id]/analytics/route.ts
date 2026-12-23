@@ -1,9 +1,11 @@
 import { getAuthUser, hasMinRole } from "@/lib/auth";
 import { projectsCol } from "@/lib/db";
 import { getSupabase } from "@/lib/firebase";
+import { isPro } from "@/lib/pro";
 
 export const dynamic = "force-dynamic";
 
+const FREE_DAYS_CAP = 7;
 const DEFAULT_DAYS = 30;
 const MAX_DAYS = 365;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -14,7 +16,7 @@ function utcDay(timestamp: number): string {
 
 export async function GET(
 	request: Request,
-	{ params }: { params: Promise<{ id: string }> },
+	{ params }: { params: Promise<{ id: string }> }
 ) {
 	const auth = getAuthUser(request);
 	if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
@@ -33,13 +35,23 @@ export async function GET(
 		return Response.json({ error: "Forbidden" }, { status: 403 });
 	}
 
+	const projectIsPro = isPro(project);
+
 	const requestedDays = new URL(request.url).searchParams.get("days");
-	const days = requestedDays === null ? DEFAULT_DAYS : Number(requestedDays);
-	if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) {
+	const rawDays = requestedDays === null ? DEFAULT_DAYS : Number(requestedDays);
+	if (!Number.isInteger(rawDays) || rawDays < 1 || rawDays > MAX_DAYS) {
 		return Response.json(
 			{ error: `days must be an integer between 1 and ${MAX_DAYS}` },
 			{ status: 400 },
 		);
+	}
+
+	// Free users are capped at 7 days
+	let days = rawDays;
+	let upgradeRequired = false;
+	if (!projectIsPro && days > FREE_DAYS_CAP) {
+		days = FREE_DAYS_CAP;
+		upgradeRequired = true;
 	}
 
 	const now = Date.now();
@@ -81,15 +93,62 @@ export async function GET(
 	});
 	const totalViews = dailyViews.reduce((total, entry) => total + entry.views, 0);
 
+	// Pro-only metrics
+	let referrers: { host: string; views: number }[] = [];
+	let conversions: { tips: number; ratings: number; tipRate: number; ratingRate: number } | null = null;
+
+	if (projectIsPro) {
+		const { data: referrerData } = await getSupabase()
+			.from("project_views_referrers_daily")
+			.select("referrer_host, views")
+			.eq("project_id", project.numericId)
+			.gte("day", startDay)
+			.lte("day", today);
+
+		const referrerMap = new Map<string, number>();
+		for (const row of referrerData ?? []) {
+			const host = String(row.referrer_host);
+			const views = Number(row.views);
+			referrerMap.set(host, (referrerMap.get(host) ?? 0) + (Number.isFinite(views) ? Math.floor(views) : 0));
+		}
+		referrers = Array.from(referrerMap.entries()).map(([host, views]) => ({ host, views }));
+
+		const { count: tips } = await getSupabase()
+			.from("payments")
+			.select("*", { count: "exact", head: true })
+			.eq("project_id", project.numericId);
+		const { count: ratings } = await getSupabase()
+			.from("ratings")
+			.select("*", { count: "exact", head: true })
+			.eq("project_id", project.numericId);
+
+		const tipsCount = tips ?? 0;
+		const ratingsCount = ratings ?? 0;
+		conversions = {
+			tips: tipsCount,
+			ratings: ratingsCount,
+			tipRate: totalViews > 0 ? Math.round((tipsCount / totalViews) * 100) : 0,
+			ratingRate: totalViews > 0 ? Math.round((ratingsCount / totalViews) * 100) : 0,
+		};
+	}
+
+	const response: Record<string, unknown> = {
+		days,
+		startDay,
+		endDay: today,
+		totalViews,
+		averageViewsPerDay: totalViews / days,
+		dailyViews,
+		referrers,
+		conversions,
+	};
+
+	if (upgradeRequired) {
+		response.upgradeRequired = true;
+	}
+
 	return Response.json(
-		{
-			days,
-			startDay,
-			endDay: today,
-			totalViews,
-			averageViewsPerDay: totalViews / days,
-			dailyViews,
-		},
+		response,
 		{ headers: { "Cache-Control": "private, no-store" } },
 	);
 }

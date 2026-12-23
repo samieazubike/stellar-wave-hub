@@ -23,7 +23,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!parsed.success) return parsed.response;
     const { publicKey, signedXdr } = parsed.data;
     if (publicKey !== project.stellar_account_id) {
-      return Response.json({ error: "Signing wallet must match the project's Stellar account." }, { status: 400 });
+      return Response.json({ error: "Signing wallet must match the project's Stellar account." }, { status: 401 });
     }
     const challengeDoc = await firestore.collection("auth_challenges").doc(publicKey).get();
     if (!challengeDoc.exists) {
@@ -58,7 +58,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!updated) {
       return Response.json({ error: "Project changed during verification. Reload and request a new challenge." }, { status: 409 });
     }
-    return Response.json({ project: { ...updated, id: updated.numericId } });
+    return Response.json({
+      project: {
+        ...updated,
+        id: updated.numericId,
+        owner_verified_at: updated.owner_verified_at ?? verifiedAt,
+        owner_verified_address: updated.owner_verified_address ?? publicKey,
+      },
+    });
   } catch (err) {
     console.error("Owner verification error:", err);
     return Response.json({ error: "Ownership verification failed. Request a new challenge and try again." }, { status: 500 });
