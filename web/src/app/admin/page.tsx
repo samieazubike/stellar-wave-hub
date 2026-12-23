@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { RevenueTab } from "@/components/admin/RevenueTab";
+import { SubmissionsPerWeekChart } from "@/components/admin/SubmissionsPerWeekChart";
 import {
   ON_CHAIN_ENABLED,
   explorerTxUrl,
@@ -2563,7 +2564,9 @@ export default function AdminPage() {
         )}
       </div>
 
-      {/* Mutation feedback */}
+      	      {isAdmin && <SubmissionsPerWeekChart token={token} />}
+
+	      {/* Mutation feedback */}
       {action.isError && (
         <div className="bg-supernova/10 border border-supernova/20 text-supernova rounded-xl px-4 py-3 text-sm mb-6 animate-in">
           {action.error.message}
