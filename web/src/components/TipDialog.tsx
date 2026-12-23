@@ -10,7 +10,8 @@ import {
   AlertDialogFooter,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
-import { payWithFreighter } from "@/lib/tips-client";
+import { payWithFreighter as payWithFreighterForProject } from "@/lib/tips-client";
+import { payWithFreighter } from "@/lib/payments-client";
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -19,17 +20,24 @@ interface TipDialogProps {
   open: boolean;
   /** Called to close the dialog. */
   onOpenChange: (open: boolean) => void;
-  /** The project receiving the tip. */
-  project: {
-    id: number;
-    name: string;
-    stellar_account_id: string;
-    slug: string;
-  };
+  target:
+    | {
+        kind: "project";
+        id: number;
+        name: string;
+        stellar_account_id: string;
+        slug: string;
+      }
+    | {
+        kind: "reviewer";
+        id: number;
+        username: string;
+        stellar_address: string;
+      };
   /** JWT token for the authenticated user. */
   token: string;
-  /** Sender's Stellar public key (from Freighter / user profile). */
-  senderAddress: string;
+  /** Sender's Stellar public key, required by the legacy project-tip flow. */
+  senderAddress?: string;
   /** Called after a tip payment is verified and recorded on the Hub. */
   onTipSuccess?: (amountXlm: number) => void;
 }
@@ -54,7 +62,7 @@ function buildMemo(slug: string): string {
 export default function TipDialog({
   open,
   onOpenChange,
-  project,
+  target,
   token,
   senderAddress,
   onTipSuccess,
@@ -92,22 +100,32 @@ export default function TipDialog({
   async function handleTip() {
     if (!isValidAmount) return;
 
-    setStep("paying");
+    const retryingReviewTip = target.kind === "reviewer" && txHash !== null;
+    setStep(retryingReviewTip ? "recording" : "paying");
     setErrorMsg("");
-    setTxHash(null);
+    if (!retryingReviewTip) setTxHash(null);
 
-    let hash: string;
-    try {
-      hash = await payWithFreighter({
-        fromAddress: senderAddress,
-        toAddress: project.stellar_account_id,
-        amountXlm,
-        memo: buildMemo(project.slug),
-      });
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : "Payment failed. Please try again.");
-      setStep("error");
-      return;
+    let hash = txHash ?? "";
+    if (!retryingReviewTip) {
+      try {
+        hash =
+          target.kind === "reviewer"
+            ? await payWithFreighter({
+                destination: target.stellar_address,
+                amountXlm,
+                memo: `rtip:${target.id}`,
+              })
+            : await payWithFreighterForProject({
+                fromAddress: senderAddress ?? "",
+                toAddress: target.stellar_account_id,
+                amountXlm,
+                memo: buildMemo(target.slug),
+              });
+      } catch (err: unknown) {
+        setErrorMsg(err instanceof Error ? err.message : "Payment failed. Please try again.");
+        setStep("error");
+        return;
+      }
     }
 
     setTxHash(hash);
@@ -121,10 +139,23 @@ export default function TipDialog({
           "Content-Type": "application/json",
           Authorization: `Bearer ${token}`,
         },
-        body: JSON.stringify({ project_id: project.id, tx_hash: hash }),
+        body: JSON.stringify(
+          target.kind === "reviewer"
+            ? { rating_id: target.id, tx_hash: hash }
+            : { project_id: target.id, tx_hash: hash },
+        ),
       });
       const data = await res.json();
       if (!res.ok) {
+        if (target.kind === "reviewer") {
+          setErrorMsg(
+            `Payment was sent, but the Hub could not record it: ${
+              data.error || "please retry recording this transaction."
+            }`,
+          );
+          setStep("error");
+          return;
+        }
         // The payment landed on-chain regardless — surface a warning but
         // don't treat it as a blocking error from the user's perspective.
         console.warn("Tip recording warning:", data.error);
@@ -134,6 +165,13 @@ export default function TipDialog({
       }
       setConfirmedAmount(data.amount_xlm ?? String(amountXlm));
     } catch (err) {
+      if (target.kind === "reviewer") {
+        setErrorMsg(
+          "Payment was sent, but the Hub could not confirm recording it. Retry recording without sending another payment.",
+        );
+        setStep("error");
+        return;
+      }
       console.warn("Tip recording error (payment still landed):", err);
       setConfirmedAmount(String(amountXlm));
     }
@@ -141,12 +179,21 @@ export default function TipDialog({
     setStep("success");
   }
 
+  const isTestnet =
+    target.kind === "reviewer"
+      ? process.env.NEXT_PUBLIC_CONTRACT_NETWORK !== "mainnet"
+      : process.env.NEXT_PUBLIC_STELLAR_NETWORK === "testnet" ||
+        process.env.NEXT_PUBLIC_HORIZON_URL?.includes("testnet");
   const explorerBase =
-    typeof window !== "undefined" &&
-    (process.env.NEXT_PUBLIC_STELLAR_NETWORK === "testnet" ||
-      process.env.NEXT_PUBLIC_HORIZON_URL?.includes("testnet"))
+    typeof window !== "undefined" && isTestnet
       ? "https://stellar.expert/explorer/testnet"
       : "https://stellar.expert/explorer/public";
+  const recipientName =
+    target.kind === "reviewer" ? target.username : target.name;
+  const memo =
+    target.kind === "reviewer" ? `rtip:${target.id}` : buildMemo(target.slug);
+  const retryingReviewTip =
+    target.kind === "reviewer" && txHash !== null && step === "error";
 
   return (
     <AlertDialog open={open} onOpenChange={handleClose}>
@@ -175,8 +222,8 @@ export default function TipDialog({
                   ? `${parseFloat(confirmedAmount).toLocaleString()} XLM`
                   : `${amountXlm} XLM`}{" "}
                 landed in{" "}
-                <span className="text-starlight font-medium">{project.name}</span>
-                &apos;s account.
+                <span className="text-starlight font-medium">{recipientName}</span>
+                {target.kind === "reviewer" ? "'s wallet." : "'s account."}
               </AlertDialogDescription>
             </AlertDialogHeader>
 
@@ -237,11 +284,12 @@ export default function TipDialog({
               </div>
 
               <AlertDialogTitle className="text-center">
-                Tip {project.name}
+                Tip {recipientName}
               </AlertDialogTitle>
               <AlertDialogDescription className="text-center">
-                Send XLM directly to this project&apos;s Stellar account.
-                Tips are recorded on-chain and visible in the ledger.
+                {target.kind === "reviewer"
+                  ? "Send XLM directly to this reviewer's linked Stellar wallet. The tip will be associated with this review."
+                  : "Send XLM directly to this project's Stellar account. Tips are recorded on-chain and visible in the ledger."}
               </AlertDialogDescription>
             </AlertDialogHeader>
 
@@ -318,7 +366,7 @@ export default function TipDialog({
               <span>
                 Memo:{" "}
                 <span className="font-mono text-moonlight">
-                  {buildMemo(project.slug)}
+                  {memo}
                 </span>
               </span>
             </div>
@@ -376,7 +424,9 @@ export default function TipDialog({
                   </>
                 ) : (
                   <>
-                    Send {isValidAmount ? `${amountXlm} XLM` : "Tip"}
+                    {retryingReviewTip
+                      ? "Retry recording"
+                      : `Send ${isValidAmount ? `${amountXlm} XLM` : "Tip"}`}
                   </>
                 )}
               </button>

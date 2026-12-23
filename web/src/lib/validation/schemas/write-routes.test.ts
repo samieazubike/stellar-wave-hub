@@ -3,6 +3,7 @@ import { createPromoCodeSchema } from "./promo-codes";
 import { maintainerApplicationSchema, reviewMaintainerApplicationSchema } from "./maintainer-applications";
 import { markNotificationsReadSchema } from "./notifications";
 import { updateReportStatusSchema } from "./reports";
+import { createTipSchema } from "./tips";
 
 describe("createPromoCodeSchema", () => {
   it("normalizes a valid code", () => {
@@ -40,5 +41,13 @@ describe("other write-route schemas", () => {
     expect(updateReportStatusSchema.safeParse({ id: "4", status: "resolved" }).success).toBe(true);
     expect(updateReportStatusSchema.safeParse({ id: 0, status: "resolved" }).success).toBe(false);
     expect(updateReportStatusSchema.safeParse({ id: 4, status: "open" }).success).toBe(false);
+  });
+
+  it("accepts exactly one project or review as a tip recipient", () => {
+    const tx_hash = "a".repeat(64);
+    expect(createTipSchema.safeParse({ project_id: 1, tx_hash }).success).toBe(true);
+    expect(createTipSchema.safeParse({ rating_id: 2, tx_hash }).success).toBe(true);
+    expect(createTipSchema.safeParse({ project_id: 1, rating_id: 2, tx_hash }).success).toBe(false);
+    expect(createTipSchema.safeParse({ tx_hash }).success).toBe(false);
   });
 });
