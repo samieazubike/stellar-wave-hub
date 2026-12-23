@@ -96,7 +96,6 @@ interface Project {
   github_repos?: { label: string; url: string }[];
   logo_url?: string;
   banner_url?: string | null;
-  pro_until?: string | null;
   research_images?: string[];
   user_id: number;
   owner_verified_at?: string | null;

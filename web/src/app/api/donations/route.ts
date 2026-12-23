@@ -24,7 +24,7 @@ export async function POST(request: Request) {
   let payment;
   try {
     // The amount comes exclusively from the successful Horizon payment operation.
-    payment = await verifyStellarPayment(txHash, undefined, destination);
+    payment = await verifyStellarPayment(txHash, undefined, undefined, destination);
   } catch (error) {
     console.error("Verify donation error:", error);
     return Response.json({ error: "Stellar payment could not be verified" }, { status: 400 });

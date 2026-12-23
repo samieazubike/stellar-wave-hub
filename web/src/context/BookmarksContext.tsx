@@ -60,19 +60,9 @@ export function BookmarksProvider({children}: {children: ReactNode}) {
 
 	useEffect(() => {
 		if (authLoading) return;
-		if (!token) {
-			// eslint-disable-next-line react-hooks/set-state-in-effect
-			setProjectIds([]);
-			setError(null);
-			setLoading(false);
-			return;
-		}
+		if (!token) return;
 
 		let cancelled = false;
-		setProjectIds([]);
-		setLoading(true);
-		setError(null);
-
 		fetch("/api/bookmarks", {
 			headers: {Authorization: `Bearer ${token}`},
 			cache: "no-store",
@@ -148,8 +138,14 @@ export function BookmarksProvider({children}: {children: ReactNode}) {
 	);
 
 	const value = useMemo(
-		() => ({projectIds, loading, error, isBookmarked, toggleBookmark}),
-		[projectIds, loading, error, isBookmarked, toggleBookmark],
+		() => ({
+			projectIds,
+			loading: authLoading || (Boolean(token) && loading),
+			error,
+			isBookmarked,
+			toggleBookmark,
+		}),
+		[projectIds, loading, authLoading, token, error, isBookmarked, toggleBookmark],
 	);
 
 	return (

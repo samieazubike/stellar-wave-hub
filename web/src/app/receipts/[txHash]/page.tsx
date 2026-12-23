@@ -30,11 +30,6 @@ export default function ReceiptPage({
     if (authLoading) return;
 
     const controller = new AbortController();
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    setMessage("");
-    setNotFound(false);
-
     fetch(`/api/payments/${encodeURIComponent(txHash)}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
       signal: controller.signal,
