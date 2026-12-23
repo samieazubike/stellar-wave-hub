@@ -5,6 +5,7 @@ import {useRouter, useSearchParams, usePathname} from "next/navigation";
 import Link from "next/link";
 import Image from "next/image";
 import ProjectCard from "@/components/ProjectCard";
+import SponsorBanner from "@/components/SponsorBanner";
 import {useRecentlyViewed} from "@/lib/useRecentlyViewed";
 
 const CATEGORIES = [
@@ -654,6 +655,9 @@ function ExplorePageContent() {
 					</button>
 				))}
 			</div>
+
+			{/* Category sponsor banner (#459): shown only when filtered by a category. */}
+			<SponsorBanner category={category} />
 
 			{/* Recently viewed (#509) */}
 			{recentlyViewed.length > 0 && (
