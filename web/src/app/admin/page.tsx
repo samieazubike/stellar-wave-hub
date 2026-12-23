@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { hasMinRole } from "@/lib/roles";
+import { apiFetch, isApiFetchError } from "@/lib/api-fetch";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -155,7 +156,7 @@ function useProjectAction(token: string | null) {
       body?: Record<string, unknown>;
     }) => {
       const method = action === "delete" ? "DELETE" : "PUT";
-      const res = await fetch(`/api/projects/${projectId}/${action}`, {
+      await apiFetch(`/api/projects/${projectId}/${action}`, {
         method,
         headers: {
           "Content-Type": "application/json",
@@ -163,10 +164,6 @@ function useProjectAction(token: string | null) {
         },
         body: JSON.stringify(body || {}),
       });
-      if (!res.ok) {
-        const data = await res.json();
-        throw new Error(data.error || "Action failed");
-      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["admin-projects"] });
@@ -1143,6 +1140,67 @@ function RejectDialog({
   );
 }
 
+function BulkRejectDialog({
+  isPending,
+  selectedCount,
+  onConfirm,
+}: {
+  isPending: boolean;
+  selectedCount: number;
+  onConfirm: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+  const [open, setOpen] = useState(false);
+
+  return (
+    <AlertDialog open={open} onOpenChange={setOpen}>
+      <AlertDialogTrigger asChild>
+        <button
+          type="button"
+          disabled={isPending || selectedCount === 0}
+          className="bg-supernova/15 hover:bg-supernova/25 text-supernova border border-supernova/20 font-medium text-sm px-4 py-2 rounded-xl transition-all disabled:opacity-50"
+        >
+          Reject selected
+        </button>
+      </AlertDialogTrigger>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            Reject {selectedCount} selected {selectedCount === 1 ? "project" : "projects"}?
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            The shared reason below will be included in every rejection notification.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-moonlight">
+            Shared reason <span className="text-ash">(optional)</span>
+          </label>
+          <Textarea
+            placeholder="e.g. Not a Stellar Wave project, insufficient description..."
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            rows={3}
+          />
+        </div>
+        <AlertDialogFooter>
+          <AlertDialogCancel onClick={() => setReason("")}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
+            disabled={isPending}
+            onClick={() => {
+              onConfirm(reason.trim());
+              setReason("");
+              setOpen(false);
+            }}
+          >
+            Reject {selectedCount} {selectedCount === 1 ? "Project" : "Projects"}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}
+
 // ─── Delist Dialog ──────────────────────────────────────────────────
 
 function DelistDialog({
@@ -1281,16 +1339,33 @@ function PendingCard({
   project,
   action,
   isAdmin,
+  selected,
+  onSelectionChange,
+  disabled = false,
 }: {
   project: Project;
   action: ReturnType<typeof useProjectAction>;
   isAdmin?: boolean;
+  selected: boolean;
+  onSelectionChange: (projectId: number, selected: boolean) => void;
+  disabled?: boolean;
 }) {
-  const isLoading = action.isPending;
+  const isLoading = action.isPending || disabled;
 
   return (
     <div className="glass rounded-2xl p-6 transition-all hover:border-dust/40">
       <div className="flex flex-col lg:flex-row lg:items-start gap-4">
+        <label className="inline-flex items-center gap-2 text-sm text-ash shrink-0">
+          <input
+            type="checkbox"
+            checked={selected}
+            disabled={isLoading}
+            onChange={(event) => onSelectionChange(project.id, event.target.checked)}
+            aria-label={`Select ${project.name} for bulk action`}
+            className="h-4 w-4 rounded border-dust/50 bg-stardust text-nova-bright focus:ring-nova/40 disabled:opacity-50"
+          />
+          <span className="lg:sr-only">Select</span>
+        </label>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-3 mb-2 flex-wrap">
             <h3 className="font-semibold text-lg text-starlight">
@@ -1405,12 +1480,14 @@ function ProjectRow({
   project,
   action,
   isAdmin,
+  disabled = false,
 }: {
   project: Project;
   action: ReturnType<typeof useProjectAction>;
   isAdmin?: boolean;
+  disabled?: boolean;
 }) {
-  const isLoading = action.isPending;
+  const isLoading = action.isPending || disabled;
 
   return (
     <div className="glass rounded-xl p-4 flex flex-col sm:flex-row sm:items-center gap-3 transition-all hover:border-dust/40">
@@ -2133,6 +2210,17 @@ export default function AdminPage() {
   const { user, token } = useAuth();
   const action = useProjectAction(token);
   const [search, setSearch] = useState("");
+  const [selectedProjectIds, setSelectedProjectIds] = useState<Set<number>>(() => new Set());
+  const [bulkProgress, setBulkProgress] = useState<{
+    action: "approve" | "reject";
+    completed: number;
+    total: number;
+    currentProjectName: string;
+    waitingForRateLimit: boolean;
+    finished: boolean;
+  } | null>(null);
+  const [bulkRunning, setBulkRunning] = useState(false);
+  const [bulkFailures, setBulkFailures] = useState<{ projectName: string; message: string }[]>([]);
   const [paymentFrom, setPaymentFrom] = useState("");
   const [paymentTo, setPaymentTo] = useState("");
   const [paymentProduct, setPaymentProduct] = useState("all");
@@ -2183,6 +2271,103 @@ export default function AdminPage() {
   const filteredApproved = filterProjects(approved, search);
   const filteredFeatured = filterProjects(featured, search);
   const filteredAll = filterProjects(all, search);
+  const selectedProjects = pending.filter((project) => selectedProjectIds.has(project.id));
+
+  async function runBulkAction(bulkAction: "approve" | "reject", reason?: string) {
+    if (!token || action.isPending || bulkRunning || selectedProjects.length === 0) return;
+
+    const projectsToProcess = selectedProjects;
+    const successfulIds: number[] = [];
+    const failures: { projectName: string; message: string }[] = [];
+    let lastRequestAt = 0;
+    const minimumRequestIntervalMs = 2_100;
+
+    setBulkRunning(true);
+    setBulkFailures([]);
+    setBulkProgress({
+      action: bulkAction,
+      completed: 0,
+      total: projectsToProcess.length,
+      currentProjectName: projectsToProcess[0].name,
+      waitingForRateLimit: false,
+      finished: false,
+    });
+
+    try {
+      for (let index = 0; index < projectsToProcess.length; index += 1) {
+        const project = projectsToProcess[index];
+        setBulkProgress((progress) =>
+          progress
+            ? { ...progress, currentProjectName: project.name, waitingForRateLimit: false }
+            : progress,
+        );
+
+        while (true) {
+          const intervalWait = Math.max(
+            0,
+            minimumRequestIntervalMs - (Date.now() - lastRequestAt),
+          );
+          if (intervalWait > 0) {
+            await new Promise<void>((resolve) => window.setTimeout(resolve, intervalWait));
+          }
+          lastRequestAt = Date.now();
+
+          try {
+            await action.mutateAsync({
+              projectId: project.id,
+              action: bulkAction,
+              body: bulkAction === "approve" ? { featured: false } : { reason: reason || undefined },
+            });
+            successfulIds.push(project.id);
+            break;
+          } catch (error) {
+            if (isApiFetchError(error) && error.status === 429) {
+              const retryWait = Math.max(
+                minimumRequestIntervalMs - (Date.now() - lastRequestAt),
+                (error.retryAfterSeconds ?? 1) * 1_000,
+              );
+              setBulkProgress((progress) =>
+                progress ? { ...progress, waitingForRateLimit: true } : progress,
+              );
+              await new Promise<void>((resolve) => window.setTimeout(resolve, retryWait));
+              continue;
+            }
+
+            failures.push({
+              projectName: project.name,
+              message: error instanceof Error ? error.message : "Request failed",
+            });
+            break;
+          }
+        }
+
+        setBulkProgress((progress) =>
+          progress
+            ? {
+                ...progress,
+                completed: index + 1,
+                currentProjectName: index + 1 < projectsToProcess.length
+                  ? projectsToProcess[index + 1].name
+                  : "",
+                waitingForRateLimit: false,
+              }
+            : progress,
+        );
+        setBulkFailures([...failures]);
+      }
+
+      setSelectedProjectIds((current) => {
+        const remaining = new Set(current);
+        successfulIds.forEach((projectId) => remaining.delete(projectId));
+        return remaining;
+      });
+      setBulkProgress((progress) =>
+        progress ? { ...progress, currentProjectName: "", finished: true } : progress,
+      );
+    } finally {
+      setBulkRunning(false);
+    }
+  }
 
   if (!user || !hasMinRole(user.role, "maintainer")) {
     return (
@@ -2379,6 +2564,53 @@ export default function AdminPage() {
           {action.error.message}
         </div>
       )}
+
+      {bulkProgress && (
+        <div className="glass rounded-2xl p-4 mb-6 space-y-2">
+          <div
+            className="flex flex-col gap-1 text-sm sm:flex-row sm:items-center sm:justify-between"
+            role="status"
+            aria-live="polite"
+          >
+            <span className="text-moonlight">
+              {bulkProgress.finished
+                ? `${bulkProgress.action === "approve" ? "Approval" : "Rejection"} complete`
+                : `Processing ${bulkProgress.completed + 1} of ${bulkProgress.total}`}
+              {!bulkProgress.finished && bulkProgress.currentProjectName
+                ? `: ${bulkProgress.currentProjectName}`
+                : ""}
+            </span>
+            <span className="text-xs text-ash">
+              {bulkProgress.waitingForRateLimit
+                ? "Rate limit reached; waiting to retry..."
+                : bulkProgress.finished
+                  ? `${bulkProgress.completed - bulkFailures.length} succeeded, ${bulkFailures.length} failed`
+                  : `${bulkProgress.completed}/${bulkProgress.total} complete`}
+            </span>
+          </div>
+          <div
+            className="h-1.5 overflow-hidden rounded-full bg-dust/20"
+            role={bulkProgress.finished ? undefined : "progressbar"}
+            aria-valuemin={bulkProgress.finished ? undefined : 0}
+            aria-valuemax={bulkProgress.finished ? undefined : bulkProgress.total}
+            aria-valuenow={bulkProgress.finished ? undefined : bulkProgress.completed}
+          >
+            <div
+              className="h-full rounded-full bg-aurora-bright transition-all duration-300"
+              style={{ width: `${(bulkProgress.completed / bulkProgress.total) * 100}%` }}
+            />
+          </div>
+          {bulkFailures.length > 0 && (
+            <ul className="space-y-1 text-sm text-supernova" role="alert">
+              {bulkFailures.map((failure, index) => (
+                <li key={`${failure.projectName}-${index}`}>
+                  {failure.projectName}: {failure.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
       
       {/* Tabs */}
       <div className="animate-in animate-in-delay-3">
@@ -2438,8 +2670,74 @@ export default function AdminPage() {
               <Skeletons />
             ) : filteredPending.length > 0 ? (
               <div className="space-y-4">
+                <div className="glass rounded-2xl p-4 space-y-4">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-starlight">
+                        {selectedProjects.length} selected
+                      </p>
+                      <p className="text-xs text-ash mt-0.5">
+                        Select projects to approve or reject them together.
+                      </p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={bulkRunning || action.isPending || filteredPending.length === 0}
+                        onClick={() =>
+                          setSelectedProjectIds((current) =>
+                            new Set([...current, ...filteredPending.map((project) => project.id)]),
+                          )
+                        }
+                        className="btn-ghost text-sm !py-2 !px-3 disabled:opacity-50"
+                      >
+                        Select all
+                      </button>
+                      <button
+                        type="button"
+                        disabled={bulkRunning || action.isPending || selectedProjectIds.size === 0}
+                        onClick={() => setSelectedProjectIds(new Set())}
+                        className="btn-ghost text-sm !py-2 !px-3 disabled:opacity-50"
+                      >
+                        Select none
+                      </button>
+                      {selectedProjects.length > 0 && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={bulkRunning || action.isPending}
+                            onClick={() => void runBulkAction("approve")}
+                            className="bg-aurora/15 hover:bg-aurora/25 text-aurora-bright border border-aurora/20 font-medium text-sm px-4 py-2 rounded-xl transition-all disabled:opacity-50"
+                          >
+                            Approve selected
+                          </button>
+                          <BulkRejectDialog
+                            isPending={bulkRunning || action.isPending}
+                            selectedCount={selectedProjects.length}
+                            onConfirm={(reason) => void runBulkAction("reject", reason)}
+                          />
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
                 {filteredPending.map((p) => (
-                  <PendingCard key={p.id} project={p} action={action} isAdmin={isAdmin} />
+                  <PendingCard
+                    key={p.id}
+                    project={p}
+                    action={action}
+                    isAdmin={isAdmin}
+                    selected={selectedProjectIds.has(p.id)}
+                    onSelectionChange={(projectId, selected) =>
+                      setSelectedProjectIds((current) => {
+                        const next = new Set(current);
+                        if (selected) next.add(projectId);
+                        else next.delete(projectId);
+                        return next;
+                      })
+                    }
+                    disabled={bulkRunning}
+                  />
                 ))}
               </div>
             ) : (
@@ -2464,7 +2762,7 @@ export default function AdminPage() {
             ) : filteredApproved.length > 0 ? (
               <div className="space-y-2">
                 {filteredApproved.map((p) => (
-                  <ProjectRow key={p.id} project={p} action={action} isAdmin={isAdmin} />
+                  <ProjectRow key={p.id} project={p} action={action} isAdmin={isAdmin} disabled={bulkRunning} />
                 ))}
               </div>
             ) : (
@@ -2489,7 +2787,7 @@ export default function AdminPage() {
             ) : filteredFeatured.length > 0 ? (
               <div className="space-y-2">
                 {filteredFeatured.map((p) => (
-                  <ProjectRow key={p.id} project={p} action={action} isAdmin={isAdmin} />
+                  <ProjectRow key={p.id} project={p} action={action} isAdmin={isAdmin} disabled={bulkRunning} />
                 ))}
               </div>
             ) : (
@@ -2514,7 +2812,7 @@ export default function AdminPage() {
                 {filteredAll
                   .filter((p) => p.status === "rejected" || p.status === "delisted")
                   .map((p) => (
-                    <ProjectRow key={p.id} project={p} action={action} isAdmin={isAdmin} />
+                    <ProjectRow key={p.id} project={p} action={action} isAdmin={isAdmin} disabled={bulkRunning} />
                   ))}
               </div>
             ) : (
@@ -2611,7 +2909,7 @@ export default function AdminPage() {
             ) : filteredAll.length > 0 ? (
               <div className="space-y-2">
                 {filteredAll.map((p) => (
-                  <ProjectRow key={p.id} project={p} action={action} isAdmin={isAdmin} />
+                  <ProjectRow key={p.id} project={p} action={action} isAdmin={isAdmin} disabled={bulkRunning} />
                 ))}
               </div>
             ) : (
