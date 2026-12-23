@@ -93,7 +93,10 @@ test("correct signature records both verified fields and consumes the challenge"
   const { verify, state } = setup();
   const response = await verify();
   assert.equal(response.status, 200);
-  assert.equal((await response.json()).project.owner_verified_address, owner.publicKey());
+  const body = await response.json();
+  assert.equal(body.project.owner_verified_address, owner.publicKey());
+  assert.ok(Date.parse(body.project.owner_verified_at));
+  assert.equal(state.project.owner_verified_address, owner.publicKey());
   assert.ok(Date.parse(state.project.owner_verified_at));
   assert.equal(state.challenge, null);
   assert.equal((await verify()).status, 400);
@@ -108,6 +111,7 @@ test("wrong claimed wallet and wrong signing key fail without modifying state", 
   assert.equal(response.status, 401);
   assert.match((await response.json()).error, /signature/);
   assert.equal(state.project.owner_verified_at, null);
+  assert.equal(state.project.owner_verified_address, null);
   assert.ok(state.challenge);
 });
 
@@ -137,7 +141,11 @@ test("a login challenge or another project's challenge cannot verify ownership",
   for (const tx of [challenge(owner, "8"), challenge(owner, "7", "stellar_wave_hub_auth")]) {
     const { verify, state } = setup();
     state.challenge.challenge = tx.toXDR(); tx.sign(owner);
-    assert.equal((await verify({ publicKey: owner.publicKey(), signedXdr: tx.toXDR() })).status, 401);
+    const response = await verify({ publicKey: owner.publicKey(), signedXdr: tx.toXDR() });
+    assert.equal(response.status, 401);
+    assert.equal(state.project.owner_verified_at, null);
+    assert.equal(state.project.owner_verified_address, null);
+    assert.ok(state.challenge);
   }
 });
 
@@ -151,9 +159,11 @@ test("replacement challenge survives a stale verification request", async () => 
 });
 
 test("parallel verification consumes a challenge only once", async () => {
-  const { verify } = setup();
+  const { verify, state } = setup();
   const responses = await Promise.all([verify(), verify()]);
   assert.deepEqual(responses.map((response) => response.status).sort(), [200, 409]);
+  assert.equal(state.challenge, null);
+  assert.equal(state.project.owner_verified_address, owner.publicKey());
 });
 
 test("account edit racing verification prevents stale verified state", async () => {
@@ -220,6 +230,10 @@ test("Freighter flow signs the challenge and submits the signed envelope with au
   const ui = renderButton();
   await ui.button.props.onClick();
   assert.equal(calls.length, 2);
+  assert.match(String(calls[0].url), /\/api\/projects\/7\/verify-owner\/challenge$/);
+  assert.equal(calls[0].options.headers.Authorization, "Bearer test-token");
+  assert.match(String(calls[1].url), /\/api\/projects\/7\/verify-owner$/);
+  assert.equal(calls[1].options.method, "POST");
   assert.deepEqual(ui.signed[0], ["challenge-xdr", { networkPassphrase: Networks.TESTNET, address: owner.publicKey() }]);
   assert.equal(calls[1].options.headers.Authorization, "Bearer test-token");
   assert.deepEqual(JSON.parse(calls[1].options.body), { publicKey: owner.publicKey(), signedXdr: "signed-xdr" });
@@ -250,6 +264,7 @@ test("cancelled signing and server failure never display verified state", async 
     await ui.button.props.onClick();
     assert.equal(ui.result(), undefined);
     assert.ok(ui.stateChanges.some((value) => /User cancelled|Challenge expired/.test(String(value))));
+    assert.notEqual(ui.stateChanges.at(-1), false);
   }
 });
 
@@ -257,4 +272,5 @@ test("unsaved account changes and already verified accounts disable the button",
   assert.equal(renderButton({ disabled: true }).button.props.disabled, true);
   assert.equal(renderButton({ verified: true }).button.props.disabled, true);
   assert.equal(renderButton({ account: "" }).button.props.disabled, true);
+  assert.equal(renderButton().button.props.disabled, false);
 });

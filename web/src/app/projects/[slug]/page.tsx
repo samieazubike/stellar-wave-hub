@@ -8,6 +8,7 @@ import VerifiedOnChainBadge from "@/components/VerifiedOnChainBadge";
 import EmbedSnippet from "@/components/EmbedSnippet";
 import Avatar from "@/components/Avatar";
 import VerifiedBadge from "@/components/VerifiedBadge";
+import VerifyOwnership from "@/components/VerifyOwnership";
 import ProBadge from "@/components/ProBadge";
 import SupporterBadge from "@/components/SupporterBadge";
 import BookmarkButton from "@/components/BookmarkButton";
@@ -70,6 +71,7 @@ interface Project {
 	logo_url?: string;
 	banner_url?: string | null;
 	owner_verified_at?: string | null;
+	owner_verified_address?: string | null;
 	is_pro?: boolean | number | null;
 	pro_until?: string | null;
 	plan?: string | null;
@@ -180,6 +182,7 @@ interface SimilarProject {
 	stellar_contract_id?: string;
 	created_at?: string;
 	owner_verified_at?: string | null;
+	owner_verified_address?: string | null;
 	stellar_account_id?: string | null;
 }
 
@@ -1145,7 +1148,7 @@ export default function ProjectDetailPage({
 							)}
 							<VerifiedBadge
 								verifiedAt={project.owner_verified_at}
-								account={project.stellar_account_id}
+								account={project.owner_verified_address ?? project.stellar_account_id}
 							/>
 						</div>
 						<div className="flex items-center gap-3 mt-2 text-sm text-ash">
@@ -1157,6 +1160,27 @@ export default function ProjectDetailPage({
 								{project.category}
 							</span>
 						</div>
+						{isOwner && project.stellar_account_id && (
+							<div className="mt-3">
+								<VerifyOwnership
+									projectId={project.id}
+									stellarAccountId={project.stellar_account_id}
+									verifiedAt={project.owner_verified_at}
+									verifiedAddress={project.owner_verified_address}
+									onVerified={(verifiedAt, verifiedAddress) => {
+										setProject((prev) =>
+											prev
+												? {
+														...prev,
+														owner_verified_at: verifiedAt,
+														owner_verified_address: verifiedAddress,
+													}
+												: prev,
+										);
+									}}
+								/>
+							</div>
+						)}
 					</div>
 				</div>
 

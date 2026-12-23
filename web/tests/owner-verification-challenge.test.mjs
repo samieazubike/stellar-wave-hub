@@ -74,15 +74,21 @@ describe("Project owner-verification challenge", () => {
     );
   });
 
-  test("builds a challenge for the project's stellar_account_id", () => {
+  test("reuses the shared challenge helper for the project's stellar_account_id", () => {
     const src = read(routeFile);
 
     assert.match(src, /stellar_account_id/, "Challenge must target the project's account");
-    assert.match(src, /Operation\.manageData/, "Challenge must use a manageData operation");
-    assert.match(src, /source: stellarAccountId/, "manageData must be sourced from the project account");
-    assert.match(src, /transaction\.sign\(serverKeypair\)/, "Server must sign the challenge envelope");
-    assert.match(src, /toXDR\(\)/, "Route must return the challenge XDR");
-    assert.match(src, /networkPassphrase: Networks\.TESTNET/);
+    assert.match(
+      src,
+      /from ["']@\/lib\/auth\/challenge["']|from ["'][^"']*auth\/challenge["']/,
+      "Route must reuse the shared auth challenge helper"
+    );
+    assert.match(
+      src,
+      /createChallenge|buildChallenge|issueChallenge/,
+      "Route must delegate challenge creation to the shared helper"
+    );
+    assert.match(src, /stellarAccountId/, "Challenge must be built for the project account");
   });
 
   test("stores challenges in auth_challenges with a five minute expiry", () => {

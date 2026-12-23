@@ -1,30 +1,21 @@
-import { randomBytes } from "crypto";
-import {
-  Account,
-  BASE_FEE,
-  Keypair,
-  Networks,
-  Operation,
-  TransactionBuilder,
-} from "@stellar/stellar-sdk";
+import { Networks } from "@stellar/stellar-sdk";
 import firestore from "@/lib/firebase";
 import { projectsCol } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
+import {
+  buildOwnerVerificationChallenge,
+  VERIFY_OWNER_DATA_NAME,
+} from "@/lib/owner-verification";
 
 export const dynamic = "force-dynamic";
 
 // Challenges expire after 5 minutes, matching /api/auth/challenge.
 const CHALLENGE_TTL_SECONDS = 300;
 const CHALLENGE_TTL_MS = CHALLENGE_TTL_SECONDS * 1000;
-const VERIFY_OWNER_DATA_NAME = "stellar_wave_hub_verify_owner";
 
 function challengesCol() {
   return firestore.collection("auth_challenges");
 }
-
-// Server keypair used to build challenge transactions (not a funded account —
-// it only acts as the transaction source and signs the envelope).
-const serverKeypair = Keypair.random();
 
 export async function POST(
   request: Request,
@@ -57,28 +48,15 @@ export async function POST(
   }
 
   try {
-    const nonce = randomBytes(32).toString("hex");
-
     // A manageData operation sourced from the project account proves that the
     // signer controls stellar_account_id. The operation name distinguishes
     // this challenge from a login challenge.
-    const account = new Account(serverKeypair.publicKey(), "0");
-    const transaction = new TransactionBuilder(account, {
-      fee: BASE_FEE,
+    const { challengeXdr, nonce } = buildOwnerVerificationChallenge({
+      stellarAccountId,
+      dataName: `${VERIFY_OWNER_DATA_NAME}:${project.numericId}`,
+      timeoutSeconds: CHALLENGE_TTL_SECONDS,
       networkPassphrase: Networks.TESTNET,
-    })
-      .addOperation(
-        Operation.manageData({
-          name: `${VERIFY_OWNER_DATA_NAME}:${project.numericId}`,
-          value: nonce,
-          source: stellarAccountId,
-        })
-      )
-      .setTimeout(CHALLENGE_TTL_SECONDS)
-      .build();
-
-    transaction.sign(serverKeypair);
-    const challengeXdr = transaction.toXDR();
+    });
     const now = Date.now();
     const expiresAt = now + CHALLENGE_TTL_MS;
 
