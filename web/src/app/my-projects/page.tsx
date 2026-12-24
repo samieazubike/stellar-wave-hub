@@ -6,6 +6,7 @@ import {FeatureButton} from "@/components/FeatureButton";
 import {PayFallback} from "@/components/PayFallback";
 import {ProButton} from "@/components/ProButton";
 import ProBadge from "@/components/ProBadge";
+import {ProjectStatusTimeline} from "@/components/ProjectStatusTimeline";
 import {payWithFreighter} from "@/lib/payments-client";
 import {useWalletMissingDialog} from "@/components/WalletMissingDialog";
 import {
@@ -30,7 +31,8 @@ interface Project {
 	avg_rating?: number;
 	rating_count?: number;
 	created_at: string;
-	rejection_reason?: string;
+	updated_at?: string | null;
+	rejection_reason?: string | null;
 	priority_until?: string | null;
 }
 
@@ -59,6 +61,7 @@ const statusStyles: Record<string, string> = {
 	approved: "tag-aurora",
 	featured: "tag-aurora",
 	rejected: "tag-supernova",
+	delisted: "tag-supernova",
 };
 
 function isPriorityActive(priorityUntil?: string | null): boolean {
@@ -598,18 +601,6 @@ export default function MyProjectsPage() {
 								<p className="text-sm text-ash line-clamp-1">
 									{project.description}
 								</p>
-								{project.rejection_reason && (
-									<p className="text-sm text-supernova mt-1">
-										Rejection reason:{" "}
-										{project.rejection_reason}
-									</p>
-								)}
-								<p className="text-xs text-dust mt-2">
-									Submitted{" "}
-									{new Date(
-										project.created_at,
-									).toLocaleDateString()}
-								</p>
 							</div>
 							<div className="flex items-center gap-3 shrink-0">
 								{project.avg_rating && (
@@ -698,6 +689,12 @@ export default function MyProjectsPage() {
 									}
 								/>
 							</div>
+							<ProjectStatusTimeline
+								created_at={project.created_at}
+								updated_at={project.updated_at}
+								status={project.status}
+								rejection_reason={project.rejection_reason}
+							/>
 							<SpotlightRenewalBanner
 								expiresAt={project.featured_expires_at}
 								slug={project.slug}
