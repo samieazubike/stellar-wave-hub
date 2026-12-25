@@ -53,6 +53,9 @@ their full filename.
 35. `202611251500_create_jobs.sql`
 36. `202611251515_job_post_payment_activation.sql`
 37. `202611252150_add_project_funding_goal.sql`
+38. `202612200500_add_promo_codes_admin_fields.sql`
+39. `202612201900_add_review_tip_payments.sql`
+40. `202612250115_create_app_config.sql`
 
 The two existing `005_` files are intentionally left unchanged. If both are
 pending, apply `005_add_maintainer_role.sql` before

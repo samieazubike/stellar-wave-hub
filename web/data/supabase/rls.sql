@@ -20,6 +20,7 @@ alter table public.api_keys enable row level security;
 alter table public.reports enable row level security;
 alter table public.project_updates enable row level security;
 alter table public.treasury_snapshots enable row level security;
+alter table public.app_config enable row level security;
 
 -- USERS
 drop policy if exists users_public_read on public.users;
