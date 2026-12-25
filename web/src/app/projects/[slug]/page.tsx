@@ -37,7 +37,7 @@ import Image from "next/image";
 import {MAX_REVIEW_TEXT_LENGTH} from "@/lib/validation/constants";
 
 import {
-	ON_CHAIN_ENABLED,
+	getContractConfig,
 	rateProjectOnChain,
 	explorerTxUrl,
 	explorerAccountUrl,
@@ -47,6 +47,7 @@ import {
 	getProjectRatingFromEvents,
 	isRegisteredOnChain,
 	type OnChainRating,
+	type ContractConfig,
 } from "@/lib/ratingContract";
 import {Textarea} from "@/components/ui/textarea";
 import {PROJECT_REPORT_REASONS} from "@/lib/validation/schemas/reports";
@@ -432,6 +433,8 @@ export default function ProjectDetailPage({
 	const [contractRatingFee, setContractRatingFee] = useState<bigint | null>(null);
 	const [alreadyRatedOnChain, setAlreadyRatedOnChain] = useState(false);
 	const [onChainRating, setOnChainRating] = useState<OnChainRating | null>(null);
+	const [contractConfig, setContractConfig] = useState<ContractConfig | null>(null);
+	const [contractConfigError, setContractConfigError] = useState(false);
 	// true = project exists in registry; false = not registered (rating goes off-chain only)
 	const [isOnChainProject, setIsOnChainProject] = useState(false);
 
@@ -493,6 +496,21 @@ export default function ProjectDetailPage({
 
 	// Bumped to refetch the project + ratings (e.g. after submitting a rating).
 	const [reloadKey, setReloadKey] = useState(0);
+
+	useEffect(() => {
+		let active = true;
+		getContractConfig()
+			.then((config) => {
+				if (active) setContractConfig(config);
+			})
+			.catch((error) => {
+				if (active) setContractConfigError(true);
+				console.error("Failed to load contract configuration:", error);
+			});
+		return () => {
+			active = false;
+		};
+	}, []);
 
 	// 5 -> 1 star breakdown (#521)
 	const [distribution, setDistribution] = useState<Record<number, number>>(countStarDistribution([]));
@@ -772,7 +790,7 @@ export default function ProjectDetailPage({
 
 	// Fetch registration status, rating fee, and on-chain aggregate
 	useEffect(() => {
-		if (!ON_CHAIN_ENABLED || !project) return;
+		if (!project) return;
 
 		isRegisteredOnChain(project.slug)
 			.then((registered) => {
@@ -788,7 +806,7 @@ export default function ProjectDetailPage({
 
 	// Check if the current user has already rated on-chain (only if project is registered)
 	useEffect(() => {
-		if (!ON_CHAIN_ENABLED || !isOnChainProject || !project || !user?.stellar_address) return;
+		if (!isOnChainProject || !project || !user?.stellar_address) return;
 		hasRatedOnChain(user.stellar_address, project.slug)
 			.then((rated) => setAlreadyRatedOnChain(rated))
 			.catch(() => {});
@@ -880,7 +898,7 @@ export default function ProjectDetailPage({
 
 		try {
 			let txHash: string | null = null;
-			if (ON_CHAIN_ENABLED && isOnChainProject) {
+			if (isOnChainProject) {
 				if (!user?.stellar_address) {
 					throw new Error(
 						"Link a Stellar wallet in your profile to rate projects on-chain.",
@@ -1050,7 +1068,7 @@ export default function ProjectDetailPage({
 	}
 
 	const tags = project.tags ? project.tags.split(",") : [];
-	const onChainActive = ON_CHAIN_ENABLED && isOnChainProject;
+	const onChainActive = isOnChainProject;
 	const feeLabel = formatFee(onChainActive ? contractRatingFee : null);
 	const canRate = user && user.id !== project.user_id && !alreadyRatedOnChain;
 	const isOwner = Boolean(user && project && user.id === project.user_id);
@@ -1087,6 +1105,11 @@ export default function ProjectDetailPage({
 
 	return (
 		<div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+			{contractConfigError && (
+				<p role="alert" className="mb-6 rounded-xl border border-supernova/20 bg-supernova/10 px-4 py-3 text-sm text-supernova">
+					The active contract configuration could not be loaded. On-chain actions are unavailable.
+				</p>
+			)}
 			{project.banner_url && (
 				<div className="relative mb-8 aspect-[3/1] overflow-hidden rounded-2xl border border-dust/30 bg-void/40">
 					<Image
@@ -1136,9 +1159,9 @@ export default function ProjectDetailPage({
 								</a>
 							)}
 							<ProBadge project={project} />
-							{isOnChainProject && process.env.NEXT_PUBLIC_CONTRACT_ID && (
+							{isOnChainProject && contractConfig?.contractId && (
 								<a
-									href={explorerContractUrl(process.env.NEXT_PUBLIC_CONTRACT_ID, process.env.NEXT_PUBLIC_CONTRACT_NETWORK)}
+									href={explorerContractUrl(contractConfig.contractId, contractConfig.network)}
 									target="_blank"
 									rel="noopener noreferrer"
 									className="tag tag-aurora inline-flex items-center gap-1.5 cursor-pointer hover:bg-aurora/20 transition-all"
@@ -2072,7 +2095,7 @@ export default function ProjectDetailPage({
 											<>
 												{" "}
 												<a
-													href={explorerTxUrl(lastTxHash)}
+													href={explorerTxUrl(lastTxHash, contractConfig?.network)}
 													target="_blank"
 													rel="noopener noreferrer"
 													className="underline font-mono text-xs"

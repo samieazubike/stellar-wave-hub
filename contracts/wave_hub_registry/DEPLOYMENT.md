@@ -319,11 +319,34 @@ stellar contract invoke \
 
 ## 8. Integrating the contract with the web app
 
-Store these in `web/.env.local`:
+The app reads the active contract ID and network from the `app_config` table
+in Supabase. Apply `web/data/supabase/202612250115_create_app_config.sql`
+before registering an address. The public read policy exposes only the
+`contract_id` and `contract_network` keys.
+
+After deployment and initialization, set the address and network using the
+admin-only endpoint. Send a current admin bearer token:
+
+```bash
+curl -X POST "$NEXT_PUBLIC_SITE_URL/api/admin/contract" \
+  -H "Authorization: Bearer $ADMIN_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"contractId":"C...","network":"testnet"}'
+```
+
+Use `"mainnet"` after deploying and verifying the production contract. The
+endpoint atomically upserts both `contract_id` and `contract_network`, and
+contract reads/writes immediately use the stored network and address without
+a web redeploy. Admins can update either by submitting both values again.
+The app reads the current values from `GET /api/admin/contract`.
+
+`NEXT_PUBLIC_CONTRACT_ID` (or server-side `CONTRACT_ADDRESS`) and
+`NEXT_PUBLIC_CONTRACT_NETWORK` remain fallback settings only when the
+corresponding database key is absent. For example:
 
 ```
-NEXT_PUBLIC_CONTRACT_ID=C...        # the contract ID from step 5b
-NEXT_PUBLIC_CONTRACT_NETWORK=mainnet
+NEXT_PUBLIC_CONTRACT_ID=C...        # fallback contract ID
+NEXT_PUBLIC_CONTRACT_NETWORK=testnet # fallback network
 NEXT_PUBLIC_USDC_SAC=CCW67TSZV3SSS2HXMBQ5JFGCKJNXKZM7UQUWUZPUTHXSTZLEO7SJMI75
 ```
 

@@ -14,12 +14,13 @@ import {
   Star,
 } from "lucide-react";
 import {
+  explorerContractUrl,
+  getContractConfig,
   getProjectRatingOnChain,
   getProjectsOnChain,
   getRatingFee,
   getRegistrationFee,
   getTreasuryBalance,
-  ON_CHAIN_ENABLED,
 } from "@/lib/ratingContract";
 
 interface TransparencyData {
@@ -29,13 +30,6 @@ interface TransparencyData {
   registrationFee: bigint | null;
   treasury: bigint | null;
 }
-
-const CONTRACT_ID = process.env.NEXT_PUBLIC_CONTRACT_ID;
-const NETWORK = process.env.NEXT_PUBLIC_CONTRACT_NETWORK || "testnet";
-const EXPLORER_BASE =
-  NETWORK === "mainnet"
-    ? "https://stellar.expert/explorer/public"
-    : "https://stellar.expert/explorer/testnet";
 
 const EMPTY_DATA: TransparencyData = {
   projects: null,
@@ -161,18 +155,28 @@ async function loadTransparencyData(): Promise<{data: TransparencyData; errors: 
 }
 
 export default function TransparencyPage() {
+  const configQuery = useQuery({
+    queryKey: ["contract-config"],
+    queryFn: getContractConfig,
+  });
+  const contractConfig = configQuery.data;
+  const contractId = contractConfig?.contractId;
+  const network = contractConfig?.network ?? "testnet";
   const query = useQuery({
-    queryKey: ["transparency"],
+    queryKey: ["transparency", contractId, network],
     queryFn: loadTransparencyData,
-    enabled: ON_CHAIN_ENABLED,
+    enabled: Boolean(contractId),
   });
   const data = query.data?.data ?? EMPTY_DATA;
   const errors = query.data?.errors ?? [];
-  const loading = ON_CHAIN_ENABLED && query.isFetching;
-  const hasLoaded = !ON_CHAIN_ENABLED || query.isFetched;
-  const refresh = () => query.refetch();
+  const loading = configQuery.isLoading || (Boolean(contractId) && query.isFetching);
+  const hasLoaded = !contractId || query.isFetched;
+  const refresh = async () => {
+    const result = await configQuery.refetch();
+    if (result.data?.contractId) await query.refetch();
+  };
 
-  const networkName = NETWORK === "mainnet" ? "Stellar Mainnet" : "Stellar Testnet";
+  const networkName = network === "mainnet" ? "Stellar Mainnet" : "Stellar Testnet";
 
   return (
     <div className="relative isolate min-h-[70vh] overflow-hidden">
@@ -203,7 +207,7 @@ export default function TransparencyPage() {
           </div>
         </header>
 
-        {!ON_CHAIN_ENABLED ? (
+        {!contractId ? (
           <section
             className="glass animate-in rounded-2xl border border-solar/20 p-6 sm:p-8"
             aria-live="polite"
@@ -217,12 +221,12 @@ export default function TransparencyPage() {
                   On-chain data is not configured
                 </h2>
                 <p className="mt-2 max-w-2xl text-sm leading-6 text-moonlight">
-                  Live contract statistics will appear here once{" "}
-                  <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-plasma-bright">
-                    NEXT_PUBLIC_CONTRACT_ID
-                  </code>{" "}
-                  is set for this deployment. No figures are estimated or
-                  substituted.
+                  {configQuery.isLoading
+                    ? "Loading the active Stellar contract configuration."
+                    : configQuery.isError
+                      ? "The active Stellar contract configuration could not be loaded."
+                      : "Live contract statistics will appear once a contract address is saved in app configuration or the environment fallback is set."}{" "}
+                  No figures are estimated or substituted.
                 </p>
               </div>
             </div>
@@ -337,7 +341,7 @@ export default function TransparencyPage() {
                       Registry contract
                     </p>
                     <p className="mt-2 break-all font-mono text-sm text-starlight sm:text-base">
-                      {CONTRACT_ID || "Contract ID unavailable"}
+                      {contractId}
                     </p>
                   </div>
                 </div>
@@ -346,9 +350,9 @@ export default function TransparencyPage() {
                     <span className="h-1.5 w-1.5 rounded-full bg-plasma-bright" />
                     {networkName}
                   </span>
-                  {CONTRACT_ID && (
+                  {contractId && (
                     <a
-                      href={`${EXPLORER_BASE}/contract/${CONTRACT_ID}`}
+                      href={explorerContractUrl(contractId, network)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-2 rounded-lg bg-plasma/[0.09] px-3 py-2 text-xs font-medium text-plasma-bright transition hover:bg-plasma/[0.16]"

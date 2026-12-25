@@ -10,7 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { RevenueTab } from "@/components/admin/RevenueTab";
 import { SubmissionsPerWeekChart } from "@/components/admin/SubmissionsPerWeekChart";
 import {
-  ON_CHAIN_ENABLED,
+  getContractConfig,
   explorerTxUrl,
   getRatingFee,
   getRegistrationFee,
@@ -26,6 +26,7 @@ import {
   removeProjectOnChain,
   upgradeVersionOnChain,
   transferAdminOnChain,
+  type ContractConfig,
 } from "@/lib/ratingContract";
 import { Textarea } from "@/components/ui/textarea";
 import { useWalletMissingDialog } from "@/components/WalletMissingDialog";
@@ -1884,6 +1885,9 @@ function TreasuryHistoryChart({ token }: { token: string | null }) {
 
 function ContractPanel({ adminAddress, token }: { adminAddress: string; token: string | null }) {
   const walletMissing = useWalletMissingDialog();
+  const [contractConfig, setContractConfig] = useState<ContractConfig | null>(null);
+  const [configLoading, setConfigLoading] = useState(true);
+  const [configError, setConfigError] = useState(false);
   const [info, setInfo] = useState<ContractInfo>({
     version: null, wasmVersion: null, admin: null,
     ratingFee: null, registrationFee: null, treasuryBalance: null,
@@ -1901,6 +1905,24 @@ function ContractPanel({ adminAddress, token }: { adminAddress: string; token: s
   const [regProjectId, setRegProjectId] = useState("");
   const [regAccountId, setRegAccountId] = useState("");
   const [removeProjectId, setRemoveProjectId] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    getContractConfig()
+      .then((config) => {
+        if (active) setContractConfig(config);
+      })
+      .catch((error) => {
+        if (active) setConfigError(true);
+        console.error("Failed to load contract configuration:", error);
+      })
+      .finally(() => {
+        if (active) setConfigLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const fetchInfo = useCallback(async () => {
     setLoadingInfo(true);
@@ -1928,10 +1950,10 @@ function ContractPanel({ adminAddress, token }: { adminAddress: string; token: s
   }, []);
 
   useEffect(() => {
-    if (!ON_CHAIN_ENABLED) return;
+    if (!contractConfig?.contractId) return;
     const timer = window.setTimeout(() => void fetchInfo(), 0);
     return () => window.clearTimeout(timer);
-  }, [fetchInfo]);
+  }, [contractConfig, fetchInfo]);
 
   async function run(label: string, fn: () => Promise<string>) {
     setBusy(true);
@@ -1948,7 +1970,7 @@ function ContractPanel({ adminAddress, token }: { adminAddress: string; token: s
     setBusy(false);
   }
 
-  if (!ON_CHAIN_ENABLED) {
+  if (configLoading || !contractConfig?.contractId) {
     return (
       <div className="glass rounded-2xl p-12 text-center">
         <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-stardust/50 flex items-center justify-center">
@@ -1958,9 +1980,15 @@ function ContractPanel({ adminAddress, token }: { adminAddress: string; token: s
             <path d="M2 12l10 5 10-5" />
           </svg>
         </div>
-        <h3 className="font-semibold text-lg text-moonlight mb-2">Contract not configured</h3>
+        <h3 className="font-semibold text-lg text-moonlight mb-2">
+          {configLoading ? "Loading contract configuration" : "Contract not configured"}
+        </h3>
         <p className="text-ash text-sm">
-          Set <code className="text-plasma-bright font-mono">NEXT_PUBLIC_CONTRACT_ID</code> to enable on-chain operations.
+          {configLoading
+            ? "Reading the active contract address and network."
+            : configError
+              ? "The active contract configuration could not be loaded. On-chain actions are unavailable."
+              : "Save a contract address in app configuration or set the environment fallback to enable on-chain operations."}
         </p>
       </div>
     );
@@ -1974,7 +2002,7 @@ function ContractPanel({ adminAddress, token }: { adminAddress: string; token: s
           <span>{txMsg.text}</span>
           <div className="flex items-center gap-3 shrink-0">
             {txMsg.hash && (
-              <a href={explorerTxUrl(txMsg.hash)} target="_blank" rel="noopener noreferrer" className="underline font-mono text-xs">
+              <a href={explorerTxUrl(txMsg.hash, contractConfig?.network)} target="_blank" rel="noopener noreferrer" className="underline font-mono text-xs">
                 View tx
               </a>
             )}
@@ -2648,11 +2676,6 @@ export default function AdminPage() {
             {isAdmin && (
               <TabsTrigger value="contract">
                 Contract
-                {ON_CHAIN_ENABLED && (
-                  <span className="ml-2 bg-plasma/15 text-plasma-bright text-xs px-2 py-0.5 rounded-md">
-                    on-chain
-                  </span>
-                )}
               </TabsTrigger>
             )}
             {isAdmin && (

@@ -10,24 +10,84 @@ import {
   Keypair,
   xdr,
 } from "@stellar/stellar-sdk";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { FreighterMissingError } from "@/lib/freighter-errors";
 
-const CONTRACT_ID = process.env.NEXT_PUBLIC_CONTRACT_ID;
-const NETWORK = process.env.NEXT_PUBLIC_CONTRACT_NETWORK || "testnet";
+export type StellarNetwork = "testnet" | "mainnet";
 
-const networkPassphrase =
-  NETWORK === "mainnet" ? Networks.PUBLIC : Networks.TESTNET;
+export interface ContractConfig {
+  contractId: string | null;
+  network: StellarNetwork;
+}
 
-const rpcUrl =
-  process.env.NEXT_PUBLIC_SOROBAN_RPC_URL ||
-  (NETWORK === "mainnet"
-    ? "https://mainnet.sorobanrpc.com"
-    : "https://soroban-testnet.stellar.org");
+let configClient: SupabaseClient | null = null;
 
-export const ON_CHAIN_ENABLED = Boolean(CONTRACT_ID);
+function getConfigClient(): SupabaseClient | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !anonKey) return null;
+  if (!configClient) {
+    configClient = createClient(url, anonKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+  }
+  return configClient;
+}
+
+export async function getContractConfig(): Promise<ContractConfig> {
+  if (typeof window !== "undefined") {
+    const response = await fetch("/api/admin/contract", { cache: "no-store" });
+    const body = await response.json();
+    if (!response.ok) {
+      throw new Error(body.error || "Unable to load contract configuration");
+    }
+    if (
+      !body ||
+      (body.contractId !== null && typeof body.contractId !== "string") ||
+      (body.network !== "testnet" && body.network !== "mainnet")
+    ) {
+      throw new Error("Invalid contract configuration response");
+    }
+    return { contractId: body.contractId, network: body.network };
+  }
+
+  const client = getConfigClient();
+  const values = new Map<string, string>();
+
+  if (client) {
+    const { data, error } = await client
+      .from("app_config")
+      .select("key, value")
+      .in("key", ["contract_id", "contract_network"]);
+    if (error) throw error;
+    for (const row of data ?? []) values.set(row.key, row.value);
+  }
+
+  const networkValue =
+    values.get("contract_network") ??
+    (process.env.NEXT_PUBLIC_CONTRACT_NETWORK === "mainnet" ? "mainnet" : "testnet");
+  if (networkValue !== "testnet" && networkValue !== "mainnet") {
+    throw new Error(`Invalid contract network configured: ${networkValue}`);
+  }
+  const storedContractId = values.get("contract_id");
+  if (storedContractId !== undefined && !storedContractId.trim()) {
+    throw new Error("Invalid contract ID configuration");
+  }
+
+  return {
+    contractId:
+      storedContractId?.trim() ||
+      process.env.CONTRACT_ADDRESS?.trim() ||
+      process.env.NEXT_PUBLIC_CONTRACT_ID?.trim() ||
+      null,
+    network: networkValue,
+  };
+}
 
 function stellarExpertBase(network?: string): string {
-  const n = network ?? NETWORK;
+  const n =
+    network ??
+    (process.env.NEXT_PUBLIC_CONTRACT_NETWORK === "mainnet" ? "mainnet" : "testnet");
   return n === "testnet"
     ? "https://stellar.expert/explorer/testnet"
     : "https://stellar.expert/explorer/public";
@@ -47,13 +107,28 @@ export function explorerContractUrl(address: string, network?: string): string {
 
 // ── Internal helpers ─────────────────────────────────────────────────────────
 
-function getServer() {
+function getServer(network: StellarNetwork) {
+  const envNetwork =
+    process.env.NEXT_PUBLIC_CONTRACT_NETWORK === "mainnet" ? "mainnet" : "testnet";
+  const rpcUrl =
+    network === envNetwork && process.env.NEXT_PUBLIC_SOROBAN_RPC_URL
+      ? process.env.NEXT_PUBLIC_SOROBAN_RPC_URL
+      : network === "mainnet"
+        ? "https://mainnet.sorobanrpc.com"
+        : "https://soroban-testnet.stellar.org";
   return new StellarRpc.Server(rpcUrl);
 }
 
-function getContract() {
-  if (!CONTRACT_ID) throw new Error("Contract not configured");
-  return new Contract(CONTRACT_ID);
+async function getContractContext() {
+  const config = await getContractConfig();
+  if (!config.contractId) return null;
+  return {
+    contractId: config.contractId,
+    contract: new Contract(config.contractId),
+    networkPassphrase:
+      config.network === "mainnet" ? Networks.PUBLIC : Networks.TESTNET,
+    server: getServer(config.network),
+  };
 }
 
 // Simulate a read-only contract call using an ephemeral source account.
@@ -63,20 +138,19 @@ async function simulateView(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   args: any[] = [],
 ): Promise<unknown> {
-  if (!ON_CHAIN_ENABLED) return null;
-  const server = getServer();
-  const contract = getContract();
+  const context = await getContractContext();
+  if (!context) return null;
 
   const ephemeral = new Account(Keypair.random().publicKey(), "0");
   const tx = new TransactionBuilder(ephemeral, {
     fee: BASE_FEE,
-    networkPassphrase,
+    networkPassphrase: context.networkPassphrase,
   })
-    .addOperation(contract.call(functionName, ...args))
+    .addOperation(context.contract.call(functionName, ...args))
     .setTimeout(60)
     .build();
 
-  const sim = await server.simulateTransaction(tx);
+  const sim = await context.server.simulateTransaction(tx);
   if (StellarRpc.Api.isSimulationError(sim)) {
     throw new Error(`Simulation error: ${sim.error}`);
   }
@@ -91,6 +165,9 @@ async function adminWrite(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   args: any[],
 ): Promise<string> {
+  const context = await getContractContext();
+  if (!context) throw new Error("Contract not configured");
+
   const { isConnected, requestAccess, signTransaction } = await import(
     "@stellar/freighter-api"
   );
@@ -102,8 +179,7 @@ async function adminWrite(
   const access = await requestAccess();
   if (access.error) throw new Error(access.error.message || "Wallet access denied");
 
-  const server = getServer();
-  const contract = getContract();
+  const { server, contract, networkPassphrase } = context;
   const account = await server.getAccount(adminAddress);
 
   const tx = new TransactionBuilder(account, {
@@ -140,37 +216,30 @@ async function adminWrite(
 // ── Public reads ─────────────────────────────────────────────────────────────
 
 export async function getRatingFee(): Promise<bigint | null> {
-  if (!ON_CHAIN_ENABLED) return null;
   return (await simulateView("get_rating_fee")) as bigint | null;
 }
 
 export async function getRegistrationFee(): Promise<bigint | null> {
-  if (!ON_CHAIN_ENABLED) return null;
   return (await simulateView("get_registration_fee")) as bigint | null;
 }
 
 export async function getContractVersion(): Promise<string | null> {
-  if (!ON_CHAIN_ENABLED) return null;
   return (await simulateView("get_version")) as string | null;
 }
 
 export async function getWasmVersion(): Promise<number | null> {
-  if (!ON_CHAIN_ENABLED) return null;
   return (await simulateView("get_wasm_version")) as number | null;
 }
 
 export async function getContractAdmin(): Promise<string | null> {
-  if (!ON_CHAIN_ENABLED) return null;
   return (await simulateView("get_admin")) as string | null;
 }
 
 export async function getTreasuryBalance(): Promise<bigint | null> {
-  if (!ON_CHAIN_ENABLED) return null;
   return (await simulateView("get_treasury_balance")) as bigint | null;
 }
 
 export async function getProjectsOnChain(): Promise<string[] | null> {
-  if (!ON_CHAIN_ENABLED) return null;
   return (await simulateView("get_projects")) as string[] | null;
 }
 
@@ -184,9 +253,11 @@ const registrationCache = new Map<
 >();
 
 export async function isRegisteredOnChain(projectSlug: string): Promise<boolean> {
-  if (!ON_CHAIN_ENABLED) return false;
+  const config = await getContractConfig();
+  if (!config.contractId) return false;
   const now = Date.now();
-  const cached = registrationCache.get(projectSlug);
+  const cacheKey = `${config.network}:${config.contractId}:${projectSlug}`;
+  const cached = registrationCache.get(cacheKey);
   if (cached && cached.expiresAt > now) return cached.value;
 
   const value =
@@ -194,7 +265,7 @@ export async function isRegisteredOnChain(projectSlug: string): Promise<boolean>
       nativeToScVal(slugToSymbol(projectSlug), { type: "symbol" }),
     ])) as boolean) ?? false;
 
-  registrationCache.set(projectSlug, {
+  registrationCache.set(cacheKey, {
     value,
     expiresAt: now + REGISTRATION_CACHE_TTL_MS,
   });
@@ -205,7 +276,6 @@ export async function hasRatedOnChain(
   userAddress: string,
   projectSlug: string,
 ): Promise<boolean> {
-  if (!ON_CHAIN_ENABLED) return false;
   return ((await simulateView("has_rated", [
     nativeToScVal(userAddress, { type: "address" }),
     nativeToScVal(slugToSymbol(projectSlug), { type: "symbol" }),
@@ -221,7 +291,6 @@ export interface OnChainRating {
 export async function getProjectRatingOnChain(
   projectSlug: string,
 ): Promise<OnChainRating | null> {
-  if (!ON_CHAIN_ENABLED) return null;
   const raw = (await simulateView("get_project_rating", [
     nativeToScVal(slugToSymbol(projectSlug), { type: "symbol" }),
   ])) as { count: bigint; sum: bigint } | null;
@@ -246,9 +315,8 @@ function scvToBase64(val: xdr.ScVal): string {
 export async function getProjectRatingFromEvents(
   projectSlug: string,
 ): Promise<OnChainRating | null> {
-  if (!ON_CHAIN_ENABLED || !CONTRACT_ID) return null;
-
-  const server = getServer();
+  const context = await getContractContext();
+  if (!context) return null;
   const symbol = slugToSymbol(projectSlug);
 
   const ratingTopic = scvToBase64(
@@ -260,12 +328,12 @@ export async function getProjectRatingFromEvents(
 
   let response;
   try {
-    response = await server.getEvents({
+    response = await context.server.getEvents({
       startLedger: 1,
       filters: [
         {
           type: "contract",
-          contractIds: [CONTRACT_ID],
+          contractIds: [context.contractId],
           topics: [[ratingTopic, projectTopic]],
         },
       ],
@@ -332,7 +400,8 @@ export async function rateProjectOnChain(
   projectSlug: string,
   score: number,
 ): Promise<string | null> {
-  if (!ON_CHAIN_ENABLED || !CONTRACT_ID) return null;
+  const context = await getContractContext();
+  if (!context) return null;
 
   const symbol = slugToSymbol(projectSlug);
 
@@ -347,8 +416,7 @@ export async function rateProjectOnChain(
   const access = await requestAccess();
   if (access.error) throw new Error(access.error.message || "Wallet access denied");
 
-  const server = getServer();
-  const contract = getContract();
+  const { server, contract, networkPassphrase } = context;
   const account = await server.getAccount(userAddress);
 
   const tx = new TransactionBuilder(account, {

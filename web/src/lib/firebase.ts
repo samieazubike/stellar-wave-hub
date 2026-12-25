@@ -31,6 +31,7 @@ const TABLE_BY_COLLECTION: Record<string, string> = {
 	jobs: "jobs",
 	project_views_daily: "project_views_daily",
 	project_views_referrers_daily: "project_views_referrers_daily",
+	app_config: "app_config",
 };
 
 export const BOOKMARKS_TABLE: string = TABLE_BY_COLLECTION.bookmarks ?? "bookmarks";
@@ -53,6 +54,7 @@ function keyField(collection: string): string {
 	if (collection === "counters") return "name";
 	if (collection === "auth_challenges") return "publicKey";
 	if (collection === "maintainer_stats") return "id";
+	if (collection === "app_config") return "key";
 	return "id";
 }
 

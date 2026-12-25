@@ -76,6 +76,17 @@ export const jobsCol = {
 		return col("jobs");
 	},
 };
+export const configCol = {
+	get ref() {
+		return col("app_config");
+	},
+	async upsert(rows: Array<{ key: string; value: string; updated_at: string }>) {
+		const {error} = await getSupabase()
+			.from("app_config")
+			.upsert(rows, {onConflict: "key"});
+		if (error) throw error;
+	},
+};
 
 export type ModerationAction = "approve" | "reject" | "feature" | "delist" | "delete";
 
