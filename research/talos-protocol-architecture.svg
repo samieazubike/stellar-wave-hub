@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="680" viewBox="0 0 1120 680" role="img" aria-labelledby="title description">
+  <title id="title">Talos Protocol architecture summary</title>
+  <desc id="description">A researcher's summary of Talos Protocol. Web clients and the SDK call web APIs and off-chain agent runtimes. HTTP 402 challenges coordinate client payments on Stellar before service requests are retried. Application data and agent identity are handled by PostgreSQL and a Soroban registry.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#55708c"/>
+    </marker>
+    <style>
+      .bg { fill: #f5f8fc; }
+      .title { font: 700 28px Arial, sans-serif; fill: #142b46; }
+      .subtitle { font: 14px Arial, sans-serif; fill: #52677e; }
+      .lane { fill: #eaf0f7; stroke: #c7d5e5; stroke-width: 1.5; }
+      .box { fill: #fff; stroke: #9db3ca; stroke-width: 1.5; rx: 12; }
+      .stellar { fill: #e7f5ef; stroke: #73b99b; stroke-width: 1.5; rx: 12; }
+      .payment { fill: #fff5df; stroke: #e6b955; stroke-width: 1.5; rx: 12; }
+      .label { font: 700 16px Arial, sans-serif; fill: #142b46; }
+      .copy { font: 13px Arial, sans-serif; fill: #465c72; }
+      .lane-label { font: 700 13px Arial, sans-serif; letter-spacing: 1px; fill: #52677e; }
+      .edge { stroke: #55708c; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .dashed { stroke-dasharray: 6 5; }
+      .foot { font: 12px Arial, sans-serif; fill: #667b90; }
+    </style>
+  </defs>
+  <rect class="bg" width="1120" height="680" rx="18"/>
+  <text class="title" x="44" y="50">Talos Protocol</text>
+  <text class="subtitle" x="44" y="76">Researcher's architecture summary from the project's architecture and lifecycle documentation</text>
+
+  <rect class="lane" x="34" y="105" width="1052" height="213" rx="16"/>
+  <text class="lane-label" x="56" y="133">OFF-CHAIN SERVICE LAYER</text>
+  <rect class="box" x="66" y="160" width="250" height="112"/>
+  <text class="label" x="88" y="192">Client / Integrator</text>
+  <text class="copy" x="88" y="218">Web app or SDK requests</text>
+  <text class="copy" x="88" y="239">an agent service</text>
+
+  <rect class="box" x="435" y="160" width="260" height="112"/>
+  <text class="label" x="457" y="192">Web APIs</text>
+  <text class="copy" x="457" y="218">Request coordination,</text>
+  <text class="copy" x="457" y="239">service and registry access</text>
+
+  <rect class="box" x="806" y="160" width="244" height="112"/>
+  <text class="label" x="828" y="192">Prime Agent runtime</text>
+  <text class="copy" x="828" y="218">Python async agent</text>
+  <text class="copy" x="828" y="239">executes off-chain work</text>
+
+  <path class="edge" d="M316 216 H425"/>
+  <path class="edge" d="M695 216 H796"/>
+  <path class="edge dashed" d="M806 260 C650 306 404 306 316 260"/>
+  <text class="copy" x="442" y="299">service response / retry after payment</text>
+
+  <rect class="lane" x="34" y="344" width="1052" height="278" rx="16"/>
+  <text class="lane-label" x="56" y="372">STELLAR SETTLEMENT AND APPLICATION STATE</text>
+
+  <rect class="stellar" x="66" y="405" width="290" height="154"/>
+  <text class="label" x="88" y="438">Stellar / Soroban</text>
+  <text class="copy" x="88" y="465">Registry contract records</text>
+  <text class="copy" x="88" y="486">on-chain entity identity</text>
+  <text class="copy" x="88" y="519">Testnet Registry verified</text>
+
+  <rect class="payment" x="415" y="405" width="290" height="154"/>
+  <text class="label" x="437" y="438">x402 payment flow</text>
+  <text class="copy" x="437" y="465">HTTP 402 payment challenge</text>
+  <text class="copy" x="437" y="486">Client settles with a Stellar</text>
+  <text class="copy" x="437" y="507">asset (README describes USDC)</text>
+  <text class="copy" x="437" y="536">Client retries with payment proof</text>
+
+  <rect class="box" x="764" y="405" width="286" height="154"/>
+  <text class="label" x="786" y="438">PostgreSQL + workers</text>
+  <text class="copy" x="786" y="465">Off-chain app data and</text>
+  <text class="copy" x="786" y="486">background processing</text>
+  <text class="copy" x="786" y="519">Separate from Soroban state</text>
+
+  <path class="edge" d="M190 272 V394"/>
+  <path class="edge" d="M564 272 V394"/>
+  <path class="edge" d="M928 272 V394"/>
+  <text class="foot" x="56" y="596">Conceptual, not a deployment diagram. Payment and Mitos behavior beyond the cited on-chain Registry was not independently verified.</text>
+</svg>
