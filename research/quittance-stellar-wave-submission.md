@@ -5,6 +5,7 @@
 - Project: Quittance
 - Repository: https://github.com/CemAyyildiz/Quittance
 - Live application: https://quittance-eosin.vercel.app
+- Hub project page: https://usestellarwavehub.vercel.app/projects/quittance
 - Wave source: https://www.drips.network/wave/stellar/repos?filters=eyJzZWFyY2giOiJRdWl0dGFuY2UiLCJzb3J0QnkiOiJzdGFyZ2F6ZXJzQ291bnQifQ%3D%3D
 - Stellar Wave cohort: Build On Stellar Hackathon - IBW 2026 (2x Points)
 - Category: Payments
@@ -15,7 +16,7 @@
 
 On 2026-12-26, the Drips Stellar Wave repository catalog search for “Quittance” returned one matching approved repository, `CemAyyildiz/Quittance`, under the “Build On Stellar Hackathon - IBW 2026” cohort.
 
-Before preparing this submission, the public Hub API was checked at `https://usestellarwavehub.vercel.app/api/projects?limit=100&page=1`. It returned all 36 approved project records. No record matched Quittance by project name, site URL, GitHub URL, or linked repository URL. This check is limited to public approved records; it does not expose pending submissions.
+Before submission, the public Hub API at `https://usestellarwavehub.vercel.app/api/projects?limit=100&page=1` returned 36 approved project records. No record matched Quittance by project name, site URL, GitHub URL, or linked repository URL. This check was against public approved records; pending submissions are not exposed in that catalog.
 
 ## Original project description
 
@@ -63,7 +64,8 @@ Research checked on 2026-12-26.
 8. https://usestellarwavehub.vercel.app/api/projects?limit=100&page=1 — public Hub catalog used for the duplicate check.
 9. https://stellar.expert/explorer/testnet/contract/CAHNOK7N5IAL7W3ICDHS4EE7PUZSY4CRRCCNUS7AVONFC7VHT4ULVC7N — testnet contract details and invocation history.
 10. https://stellar.expert/explorer/testnet/tx/7212e576ebaf61e8909c54d1eef4005d466919df402e4cf835053c49fdabe41d — successful testnet receipt-anchor transaction.
-11. https://usestellarwavehub.vercel.app/submit — Hub submission page; requires a signed-in account.
+11. https://usestellarwavehub.vercel.app/submit — Hub project submission form.
+12. https://usestellarwavehub.vercel.app/api/projects/quittance — submitted Hub record, including status and uploaded research image URLs.
 
 ## Screenshots
 
@@ -72,4 +74,4 @@ Research checked on 2026-12-26.
 
 ## Submission status
 
-The research and supporting screenshots are prepared, but the Hub submission was not sent: the public Submit a Project page requires a signed-in Hub account. No project page URL or submission ID is claimed. The duplicate check should be repeated immediately before a signed-in submission.
+Submitted through the Hub on 2026-12-26. The project page is https://usestellarwavehub.vercel.app/projects/quittance (Hub record ID 150). The live API reports status `submitted`, which means it is awaiting review and is not yet approved. The Hub record includes the two uploaded research images.
