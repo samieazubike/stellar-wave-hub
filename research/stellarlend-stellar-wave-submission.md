@@ -91,4 +91,4 @@ Research checked on 2026-12-26.
 
 ## Submission status
 
-Research and image evidence are prepared. The Hub submission remains pending because this browser session is not signed in; no Hub page URL or submission ID is claimed.
+Research and screenshot evidence are prepared, and the authenticated Hub form has been opened. The form remains incomplete: its network must be changed from the default Mainnet to Testnet and the research images still need to be uploaded. It has not been submitted; no Hub page URL or submission ID is claimed.
