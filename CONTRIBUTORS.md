@@ -603,6 +603,17 @@ Replace `YOUR_GITHUB_USERNAME`, `Your Name`, `YOUR_X_HANDLE`, and the role/proje
       <br />
       <sub>Researcher - MicoPay (Issue #373)</sub>
     </td>
+    <td align="center">
+      <a href="https://github.com/Emelie-Dev">
+        <img src="https://github.com/Emelie-Dev.png" width="80" alt="Emelie-Dev" style="border-radius:50%" />
+        <br />
+        <sub><b>Emelie-Dev</b></sub>
+      </a>
+      <br />
+      <a href="https://github.com/Emelie-Dev"><img src="https://img.shields.io/badge/-GitHub-181717?logo=github&logoColor=white&style=flat-square" alt="GitHub" /></a>
+      <br />
+      <sub>Researcher — StellarLend (Issue #77)</sub>
+    </td>
     <!-- Add your <td> above this line -->
   </tr>
 </table>
