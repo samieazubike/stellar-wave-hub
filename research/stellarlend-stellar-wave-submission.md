@@ -67,6 +67,7 @@ Research checked on 2026-12-26.
 7. [Stellar Expert contract history](https://stellar.expert/explorer/testnet/contract/CC4A6A46O2KQA7KEMOFK3TQ4YRSLCJ4ZP26SQWXIKNF4DTEX3BOL2HF6).
 8. [Initialize](https://stellar.expert/explorer/testnet/tx/c5a0e6d2872b4a4d1804c39dcf41eb5cbb06cfc5b24e1b27f0b645663a1b9cf9), [deposit](https://stellar.expert/explorer/testnet/tx/94da3c85b4db06839e8216aeb20e62c98011145c1567f2e9d38228e46d2a0f46), [borrow](https://stellar.expert/explorer/testnet/tx/edcb603278567f4433d43b1ff12b950d0cce2f39665896b639f3f882191f8fd6), [repay](https://stellar.expert/explorer/testnet/tx/8c93241a604cdee05d40f51ba1efe77c773dab5546a04259082c574b840b48be), and [withdraw](https://stellar.expert/explorer/testnet/tx/46808a869cecffc60181acffbba876e77f468ab3c78cc286b64b54b021461853) transactions.
 9. [Public Hub catalog](https://usestellarwavehub.vercel.app/api/projects?limit=100&page=1) and [direct StellarLend lookup](https://usestellarwavehub.vercel.app/api/projects/stellarlend) — used for the duplicate check.
+10. [Live Hub project page](https://usestellarwavehub.vercel.app/projects/stellarlend) and [project API record](https://usestellarwavehub.vercel.app/api/projects/stellarlend) — confirm the submitted record and its current metadata.
 
 ## Supporting screenshots
 
@@ -84,11 +85,13 @@ Research checked on 2026-12-26.
 - **Tags:** `defi, lending, soroban, collateral, borrowing, liquidation, flash-loans, testnet, stellar-wave`
 - **Stellar Account ID:** Leave blank
 - **Soroban Contract ID:** `CC4A6A46O2KQA7KEMOFK3TQ4YRSLCJ4ZP26SQWXIKNF4DTEX3BOL2HF6`
-- **Network:** Testnet
+- **Network:** Testnet is correct for the verified contract; the submitted Hub record currently says Mainnet (see submission status below).
 - **Website:** https://stellarlend-frontend-tau.vercel.app
-- **GitHub repositories:** `Core Soroban Contracts` — https://github.com/StellarLend/stellarlend-contracts; `Frontend` — https://github.com/StellarLend/Stellarlend-frontend
-- **Research images:** Upload the product and on-chain activity screenshots above.
+- **GitHub repositories:** The submitted record includes `Core Soroban Contracts` — https://github.com/StellarLend/stellarlend-contracts. The frontend repository is also relevant: https://github.com/StellarLend/Stellarlend-frontend.
+- **Research images:** Three screenshots are included in this branch; the submitted Hub record currently reports one uploaded research image.
 
 ## Submission status
 
-Research and screenshot evidence are prepared, and the authenticated Hub form has been opened. The form remains incomplete: its network must be changed from the default Mainnet to Testnet and the research images still need to be uploaded. It has not been submitted; no Hub page URL or submission ID is claimed.
+The project was submitted through the Hub on 2026-12-26. The API reports record ID `151`, status `submitted`, and one uploaded research image. The public profile is https://usestellarwavehub.vercel.app/projects/stellarlend. Approval is not confirmed.
+
+**Metadata correction needed:** the Hub API currently records `stellar_network: mainnet`, but the submitted contract ID is the verified Stellar Testnet deployment. Correct the network to Testnet before approval. The three research screenshots are available in this branch, while the Hub record currently shows only one image.
