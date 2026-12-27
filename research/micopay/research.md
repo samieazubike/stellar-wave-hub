@@ -1,18 +1,32 @@
 # MicoPay - Stellar Wave Hub research
 
-Research checked: 2026-12-19
+Research checked: 2026-12-27
+
+## Issue #334 submission status
+
+MicoPay was selected for this research task. The current public Hub catalog
+contains no MicoPay listing, and the project is listed in the Stellar Wave
+Program repository directory. The profile was submitted through the Hub on
+2026-12-27 with three product screenshots. The Hub's My Projects page reports
+the status as `submitted`; it is awaiting administrator review.
+
+Project page: https://usestellarwavehub.vercel.app/projects/micopay
 
 ## Hub duplicate check
 
-Searched the Hub's public project API for `MicoPay`, `Micopay`,
-`micopay-protocol`, and `app.micopay.com.mx`. Each query returned zero
-approved/featured projects. For example:
+Checked the Hub's public project API on 2026-12-27 for `MicoPay`,
+`micopay-protocol`, and `app.micopay.com.mx`. All three searches returned
+`total: 0`. The complete public catalog request
+(`limit=200&page=1`) returned 36 projects on one page. No matching public
+listing was found.
 
 - https://usestellarwavehub.vercel.app/api/projects?search=MicoPay&limit=5
 - https://usestellarwavehub.vercel.app/api/projects?search=micopay-protocol&limit=5
+- https://usestellarwavehub.vercel.app/api/projects?search=app.micopay.com.mx&limit=5
+- https://usestellarwavehub.vercel.app/api/projects?limit=200&page=1
 
-The Hub Explore page did not render project cards during this check, so the
-public API search was used as the duplicate check.
+This confirms the project is not in the currently published catalog; pending
+submissions are not exposed by the public API and could not be checked.
 
 ## Stellar Wave Program confirmation
 
@@ -34,10 +48,8 @@ tag. This confirms program eligibility:
 - **Stellar network:** Mainnet
 - **Stellar account ID:** None supplied
 - **Soroban contract ID:** `CCM4E3DA6QKAQOJYHH5UQ3AFXIUVYDDTBWTPLKAHYJK6ASATVVZZP3KO`
-- **Submission status:** Prepared, not submitted. The user confirmed signing
-  in, but the previously shared Hub page was no longer accessible to the
-  browser tools, so the authenticated form could not be reached. No submission
-  was created.
+- **Submission status (2026-12-27):** Submitted; awaiting administrator
+  review. Project page: https://usestellarwavehub.vercel.app/projects/micopay
 
 ### Original description (submission field)
 
