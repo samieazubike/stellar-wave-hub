@@ -122,6 +122,9 @@ export default function SubmitPage() {
   const { user, token } = useAuth();
   const router = useRouter();
   const [error, setError] = useState("");
+  const [githubImportError, setGithubImportError] = useState("");
+  const [githubImportMessage, setGithubImportMessage] = useState("");
+  const [githubImporting, setGithubImporting] = useState(false);
   const {
     remainingSeconds,
     start: startRetryCountdown,
@@ -240,6 +243,76 @@ export default function SubmitPage() {
     clearSavedDraft();
     setPendingDraft(null);
   }, [clearSavedDraft]);
+
+  const importFromGithub = async () => {
+    const repoUrl = repos[0]?.url.trim();
+    if (!repoUrl) {
+      setGithubImportError("Enter a GitHub repository URL first");
+      setGithubImportMessage("");
+      return;
+    }
+
+    setGithubImporting(true);
+    setGithubImportError("");
+    setGithubImportMessage("");
+
+    try {
+      const response = await fetch(
+        `/api/github/repo?url=${encodeURIComponent(repoUrl)}`,
+      );
+      const result = (await response.json()) as {
+        name?: string;
+        description?: string;
+        website_url?: string;
+        topics?: string[];
+        error?: string;
+      };
+      if (!response.ok) {
+        throw new Error(result.error || "Could not import this repository");
+      }
+
+      if (result.description?.trim()) {
+        form.setValue("description", result.description, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      }
+      if (result.website_url?.trim()) {
+        form.setValue("website_url", result.website_url, {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      }
+      const topics = result.topics?.filter((topic) => topic.trim()) ?? [];
+      if (topics.length > 0) {
+        form.setValue("tags", topics.join(", "), {
+          shouldDirty: true,
+          shouldValidate: true,
+        });
+      }
+      const repoName = result.name?.trim();
+      if (repoName) {
+        setRepos((current) =>
+          current.map((repo, index) =>
+            index === 0 && !repo.label.trim()
+              ? { ...repo, label: repoName }
+              : repo,
+          ),
+        );
+      }
+      setGithubImportMessage(
+        "Repository details imported. Review and edit the fields before submitting.",
+      );
+    } catch (importError) {
+      setGithubImportError(
+        importError instanceof Error
+          ? importError.message
+          : "Could not import this repository",
+      );
+    } finally {
+      setGithubImporting(false);
+    }
+  };
 
   // Offer to restore any saved draft when the page loads.
   useEffect(() => {
@@ -581,6 +654,11 @@ export default function SubmitPage() {
                 Add one or more repos (e.g. frontend, backend, smart contract)
               </p>
 
+              <p className="text-xs text-ash">
+                Use the first repository URL to prefill the description, website, and tags.
+                You can edit all imported fields.
+              </p>
+
               {repos.map((repo, idx) => (
                 <div key={idx} className="flex items-start gap-2">
                   <div className="w-36 shrink-0">
@@ -618,6 +696,25 @@ export default function SubmitPage() {
                   )}
                 </div>
               ))}
+
+              <button
+                type="button"
+                onClick={importFromGithub}
+                disabled={githubImporting || !repos[0]?.url.trim()}
+                className="btn-ghost !py-2 !px-4 text-sm disabled:opacity-50"
+              >
+                {githubImporting ? "Importing..." : "Import from GitHub"}
+              </button>
+              {githubImportError && (
+                <p role="alert" className="text-sm text-supernova">
+                  {githubImportError}
+                </p>
+              )}
+              {githubImportMessage && (
+                <p role="status" className="text-sm text-nova-bright">
+                  {githubImportMessage}
+                </p>
+              )}
 
               {repos.length < 6 && (
                 <button
