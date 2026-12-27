@@ -424,6 +424,28 @@ Replace `YOUR_GITHUB_USERNAME`, `Your Name`, `YOUR_X_HANDLE`, and the role/proje
 <div
 	style="display:inline-block;width:130px;vertical-align:top;text-align:center;margin:8px"
 >
+	<a href="https://github.com/hulane1">
+		<img
+			src="https://github.com/hulane1.png"
+			width="80"
+			style="border-radius:50%"
+			alt="hulane1"
+		/>
+		<br />
+		<sub><b>hulane1</b></sub>
+	</a>
+	<br />
+	<a href="https://github.com/hulane1"
+		><img
+			src="https://img.shields.io/badge/-GitHub-181717?logo=github&logoColor=white&style=flat-square"
+			alt="GitHub"
+	/></a>
+	<br />
+	<sub>Researcher - Issue #35: AgentPay, StellarMicroPay, Stellopay</sub>
+</div>
+<div
+	style="display:inline-block;width:130px;vertical-align:top;text-align:center;margin:8px"
+>
 	<a href="https://github.com/kiro-ai">
 		<img
 			src="https://github.com/kiro-ai.png"
